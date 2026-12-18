@@ -329,11 +329,18 @@ async function start(){document.body.classList.remove('locked');$('f-date').valu
  buildProfile();renderAll();ghUi();route()}
 $('unlock').addEventListener('submit',async e=>{
  e.preventDefault();
- if(await sha($('pin').value)===HASH){try{sessionStorage.setItem('wlp-ok','1')}catch(x){}$('pin').value='';start()}
+ if(await sha($('pin').value)===HASH){ss('wlp-ok','1');$('pin').value='';start();active()}
  else{$('pin-msg').textContent='Wrong password.';$('pin').select()}
 });
-let ok=false;try{ok=sessionStorage.getItem('wlp-ok')==='1'}catch(x){}
-if(ok)start();else $('pin').focus();
+const IDLE=5*60*1000;let idleT;
+const ss=(k,v)=>{try{v===undefined?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch(x){}};
+const sg=k=>{try{return sessionStorage.getItem(k)}catch(x){return null}};
+function signOut(){ss('wlp-ok');ss('wlp-seen');location.reload()}
+function active(){if(document.body.classList.contains('locked'))return;ss('wlp-seen',String(Date.now()));clearTimeout(idleT);idleT=setTimeout(signOut,IDLE)}
+for(const ev of ['pointerdown','keydown','scroll','touchstart','input'])addEventListener(ev,active,{passive:true,capture:true});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!document.body.classList.contains('locked')){const seen=+sg('wlp-seen')||0;if(Date.now()-seen>IDLE)signOut();else active()}});
+const fresh=sg('wlp-ok')==='1'&&Date.now()-(+sg('wlp-seen')||0)<IDLE;
+if(fresh){start();active()}else{ss('wlp-ok');$('pin').focus()}
 const ro=new ResizeObserver(()=>{if(!$('view-tracking').hidden)drawChart(rowsCalc())});ro.observe($('chart'));
 }
 </script>
