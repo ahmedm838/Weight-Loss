@@ -9,10 +9,10 @@ A single-page web app built from the first two sheets of my *Personal Weight-Los
 
 - `index.html`: the whole app (HTML, CSS and plain JavaScript, no build step)
 - `favicon.svg`: the app icon
+- `data.json`: the saved data
 
 ## Notes
 
-- Opens behind a password screen. No personal data is stored in this repo; the app starts empty.
-- An optional `seed.js` (ignored by git) can set `window.SEED_DATA` with starting data.
-- Edits are saved in the browser's local storage, so they stay on the device where they're made. Use **Copy backup**, then paste it into **Load pasted backup** (or **Import backup** from a file) to move data between devices.
-- To run it, open `index.html` in a browser or serve the folder with any static host (for example GitHub Pages).
+- `data.json` holds the profile and all tracking entries. The app loads it from GitHub on every device.
+- Adding, editing or deleting entries (and editing the profile) writes `data.json` back to this repo. Each device needs a GitHub fine-grained access key with **Contents: Read and write** on this repo only, pasted once in the app; it is kept on that device and never stored in the code.
+- Opens behind a password screen (a light lock: the data is readable in this public repo).

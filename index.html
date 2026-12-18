@@ -6,12 +6,12 @@
 <title>Weight loss plan</title>
 <meta name="claude:search" content="A personal weight-loss tracker with two views: a profile and goals calculator, and a tracking log of weigh-ins and body measurements. People edit their stats and targets to see BMI, body fat, calorie deficit, daily steps and an end date, then log weight, neck and waist readings and watch a trend chart. Dark plum design with rose accents, like a fitness journal or progress dashboard.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<script src="seed.js" onerror="0"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#1a0f1f;--panel:#24162b;--line:#3a2843;--ink:#fff;--mute:#b9a9c4;--rose:#ff8fa3;--dusk:#8f7aa8;--good:#9fe0b4}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2{font-family:"Inter Tight",Inter,sans-serif;font-weight:300;line-height:1.05;margin:0}
 h1{font-size:clamp(32px,6vw,52px)}h2{font-size:clamp(24px,4vw,34px);margin-bottom:12px}
@@ -115,15 +115,13 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
       <tfoot id="foot"></tfoot>
     </table>
   </div>
-  <div class="tools">
-    <button type="button" id="b-copy">Copy backup</button>
-    <label class="mute" style="display:flex;align-items:center;gap:8px"><input type="file" id="b-import" accept=".json,application/json" style="width:auto;min-height:0;border:0;padding:0"> Import backup</label>
-    <button type="button" id="b-reset">Reset all data</button>
-  </div>
-  <div style="display:grid;gap:10px;margin-top:16px">
-    <label for="b-paste" class="mute" style="font-size:13px">Paste a backup here to load it on this device</label>
-    <textarea id="b-paste" rows="3" style="font:14px/1.4 monospace;background:#120a16;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%"></textarea>
-    <div><button type="button" id="b-load">Load pasted backup</button></div>
+  <div class="card" id="gh" style="margin-top:20px">
+    <h3>Save changes to GitHub</h3>
+    <div id="gh-off">
+      <p class="mute" style="margin:0 0 10px;font-size:14px">To add, edit or delete entries on this device, paste your GitHub access key once. It stays on this device only.</p>
+      <form id="gh-form" style="display:flex;flex-wrap:wrap;gap:10px"><input type="password" id="gh-token" autocomplete="off" aria-label="GitHub access key" placeholder="github_pat_..." style="flex:1 1 220px"><button class="pri" type="submit">Connect</button></form>
+    </div>
+    <div id="gh-on" class="mute" style="font-size:14px">Connected: changes save to GitHub. <button type="button" id="gh-out" style="min-height:36px;margin-inline-start:8px">Disconnect</button></div>
   </div>
   <p class="note" id="msg"></p>
 </section>
@@ -132,17 +130,36 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
 {
 const KEY='wlp-v1';
 const today=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
-const SEED=window.SEED_DATA||{
+const SEED={
  profile:{age:35,height:170,weight:80,lifestyle:'Desk job',exercise:'No training',sleep:'6-7 hours/night',pace:5,neck:40,belly:95,water:50,
   maxBmi:24.9,target:70,tNeck:37,tBelly:82,tWater:60,tFat:15,
   calWd:2000,calWe:1800,intake:1600,fatShare:0.85,walkDays:7,start:today()},
  entries:[]
 };
 const clone=o=>JSON.parse(JSON.stringify(o));
-let S;
-try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(!S||!S.profile||!Array.isArray(S.entries))S=clone(SEED);
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let S=clone(SEED),fileSha=null,token=null;
+try{token=localStorage.getItem('wlp-token')}catch(e){}
+const API='https://api.github.com/repos/ahmedm838/Weight-Loss/contents/data.json';
+const hdr=()=>({Accept:'application/vnd.github+json',...(token?{Authorization:'Bearer '+token}:{})});
+const b64=t=>{const u=new TextEncoder().encode(t);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
+const unb64=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\n/g,'')),c=>c.charCodeAt(0)));
+async function getFile(){const r=await fetch(API+'?t='+Date.now(),{headers:hdr(),cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw new Error('GitHub answered '+r.status);return r.json()}
+async function loadRemote(){const j=await getFile();if(!j){fileSha=null;return}fileSha=j.sha;const d=JSON.parse(unb64(j.content));S={profile:{...SEED.profile,...(d.profile||{})},entries:Array.isArray(d.entries)?d.entries:[]}}
+async function push(note){
+ if(!token){status('Connect to GitHub below to save changes.');return}
+ status('Saving to GitHub…');
+ const body={message:note||'Update data',content:b64(JSON.stringify(S,null,1))};
+ const put=()=>fetch(API,{method:'PUT',headers:{...hdr(),'Content-Type':'application/json'},body:JSON.stringify({...body,...(fileSha?{sha:fileSha}:{})})});
+ let r=await put();
+ if(r.status===409||r.status===422){const j=await getFile();fileSha=j?j.sha:null;r=await put()}
+ if(r.status===401||r.status===403||r.status===404){status('GitHub refused the access key. Disconnect and paste a new one.');return}
+ if(!r.ok){status('Saving failed (GitHub answered '+r.status+'). Try again.');return}
+ fileSha=(await r.json()).content.sha;status('Saved to GitHub.');
+}
+let queue=Promise.resolve();
+const save=note=>{queue=queue.then(()=>push(note)).catch(e=>status('Saving failed: '+e.message));return queue};
+let ptimer;const saveLater=()=>{clearTimeout(ptimer);ptimer=setTimeout(()=>save('Update profile'),1500)};
+function status(t){const m=document.getElementById('msg');if(m)m.textContent=t}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>v===''||v==null||isNaN(+v)?null:+v;
@@ -207,7 +224,7 @@ document.addEventListener('input',e=>{
  const id=e.target.id;if(!id.startsWith('in-'))return;
  const k=id.slice(3),it=Object.values(SPEC).flat().find(x=>x.k===k);
  if(it.t==='n'){const v=num(e.target.value);if(v==null)return;S.profile[k]=v}else{if(!e.target.value)return;S.profile[k]=e.target.value}
- save();renderAll();
+ saveLater();renderAll();
 });
 
 function rowsCalc(){
@@ -220,7 +237,7 @@ function renderTracking(){
  $('rows').innerHTML=R.map(r=>{
   const i=S.entries.indexOf(S.entries.find(e=>e.d===r.d&&e.w===r.w&&e.n===r.n&&e.b===r.b));
   if(editing===i)return `<tr class="edit"><td><input type="date" id="e-d" value="${esc(r.d)}"></td><td><input type="number" step="0.1" id="e-w" value="${r.w??''}"></td><td></td><td></td><td><input type="number" step="0.5" id="e-n" value="${r.n??''}"></td><td><input type="number" step="0.5" id="e-b" value="${r.b??''}"></td><td></td><td><button type="button" data-save="${i}">Save</button> <button type="button" data-cancel>Cancel</button></td></tr>`;
-  return `<tr><td>${esc(fmtD(parseD(r.d)))}</td><td>${f(r.w)}</td><td>${f(r.loss)}</td><td>${f(r.bmi)}</td><td>${f(r.n,0)}</td><td>${f(r.b,0)}</td><td>${pct(r.fat)}</td><td><button type="button" data-edit="${i}" aria-label="Edit entry">Edit</button> <button type="button" data-del="${i}" aria-label="Delete entry">Delete</button></td></tr>`;
+  return `<tr><td>${esc(fmtD(parseD(r.d)))}</td><td>${f(r.w)}</td><td>${f(r.loss)}</td><td>${f(r.bmi)}</td><td>${f(r.n,0)}</td><td>${f(r.b,0)}</td><td>${pct(r.fat)}</td><td>${token?`<button type="button" data-edit="${i}" aria-label="Edit entry">Edit</button> <button type="button" data-del="${i}" aria-label="Delete entry">Delete</button>`:''}</td></tr>`;
  }).join('');
  const last=k=>{for(let j=R.length-1;j>=0;j--)if(R[j][k]!=null)return R[j][k];return null};
  $('foot').innerHTML=`<tr><td>Latest</td><td>${f(last('w'))}</td><td>${f(last('loss'))}</td><td>${f(last('bmi'))}</td><td>${f(last('n'),0)}</td><td>${f(last('b'),0)}</td><td>${pct(last('fat'))}</td><td></td></tr>`;
@@ -231,19 +248,19 @@ $('rows').addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.edit!=null){editing=+b.dataset.edit;renderTracking()}
  else if(b.dataset.cancel!=null){editing=null;renderTracking()}
- else if(b.dataset.save!=null){const d=$('e-d').value;if(!d)return;S.entries[+b.dataset.save]={d,w:num($('e-w').value),n:num($('e-n').value),b:num($('e-b').value)};editing=null;save();renderAll()}
+ else if(b.dataset.save!=null){const d=$('e-d').value;if(!d)return;S.entries[+b.dataset.save]={d,w:num($('e-w').value),n:num($('e-n').value),b:num($('e-b').value)};editing=null;renderAll();save('Edit entry '+d)}
  else if(b.dataset.del!=null){
-  if(b.dataset.armed){S.entries.splice(+b.dataset.del,1);save();renderAll()}
+  if(b.dataset.armed){const gone=S.entries.splice(+b.dataset.del,1)[0];renderAll();save('Delete entry '+(gone?gone.d:''))}
   else{b.dataset.armed=1;b.textContent='Confirm';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='Delete'}},3000)}
  }
 });
 $('add').addEventListener('submit',e=>{
  e.preventDefault();
  const en={d:$('f-date').value,w:num($('f-w').value),n:num($('f-neck').value),b:num($('f-belly').value)};
- if(!en.d||(en.w==null&&en.n==null&&en.b==null)){msg('Enter a date and at least one measurement.');return}
- S.entries.push(en);save();
+ if(!en.d||(en.w==null&&en.n==null&&en.b==null)){status('Enter a date and at least one measurement.');return}
+ S.entries.push(en);save('Add entry '+en.d);
  ['f-w','f-neck','f-belly'].forEach(i=>$(i).value='');
- renderAll();msg('Entry added.');
+ renderAll();
 });
 
 function drawChart(R){
@@ -296,24 +313,20 @@ function route(){
 }
 addEventListener('hashchange',route);
 
-$('b-copy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(S));msg('Backup copied — paste it into a note or file to keep it.')}catch(e){msg('Copy was blocked by this browser.')}};
-const load=d=>{if(!d||!d.profile||!Array.isArray(d.entries))throw 0;S={profile:{...SEED.profile,...d.profile},entries:d.entries};save();buildProfile();renderAll();msg('Backup loaded.')};
-$('b-load').onclick=()=>{try{load(JSON.parse($('b-paste').value));$('b-paste').value=''}catch(e){msg('That text is not a valid backup.')}};
-$('b-import').onchange=async e=>{
- const file=e.target.files[0];if(!file)return;
- try{const d=JSON.parse(await file.text());if(!d.profile||!Array.isArray(d.entries))throw 0;S={profile:{...SEED.profile,...d.profile},entries:d.entries};save();buildProfile();renderAll();msg('Backup imported.')}
- catch(err){msg('That file is not a valid backup.')}
- e.target.value='';
-};
-$('b-reset').onclick=e=>{
- const b=e.currentTarget;
- if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Tap again to reset everything';setTimeout(()=>{delete b.dataset.armed;b.textContent='Reset all data'},3000);return}
- S=clone(SEED);save();buildProfile();renderAll();msg('Data reset.');
-};
-
+function ghUi(){$('gh-off').hidden=!!token;$('gh-on').hidden=!token;$('add').hidden=!token;renderTracking()}
+$('gh-form').addEventListener('submit',async e=>{
+ e.preventDefault();const t=$('gh-token').value.trim();if(!t)return;
+ const r=await fetch('https://api.github.com/repos/ahmedm838/Weight-Loss',{headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+t}}).catch(()=>null);
+ const j=r&&r.ok?await r.json():null;
+ if(!j||!j.permissions||!j.permissions.push){status('That key can\'t write to the Weight-Loss repo. Check it and try again.');return}
+ token=t;try{localStorage.setItem('wlp-token',t)}catch(x){}$('gh-token').value='';ghUi();status('Connected. Changes will save to GitHub.');
+});
+$('gh-out').onclick=()=>{token=null;try{localStorage.removeItem('wlp-token')}catch(x){}ghUi();status('Disconnected on this device.')};
 const HASH='19aab7f4503a692ebe10cc414cfa69e92cec950e42d414aab441c06f372cdf00';
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
-function start(){document.body.classList.remove('locked');$('f-date').value=today();buildProfile();renderAll();route()}
+async function start(){document.body.classList.remove('locked');$('f-date').value=today();
+ try{await loadRemote()}catch(e){status('Could not load data from GitHub ('+e.message+'). Showing defaults.')}
+ buildProfile();renderAll();ghUi();route()}
 $('unlock').addEventListener('submit',async e=>{
  e.preventDefault();
  if(await sha($('pin').value)===HASH){try{sessionStorage.setItem('wlp-ok','1')}catch(x){}$('pin').value='';start()}
