@@ -290,13 +290,11 @@ function drawChart(R){
 
 function renderHero(C,last){
  const lw=last('w')??S.profile.weight,lost=S.profile.weight-lw,prog=Math.max(0,Math.min(1,lost/C.tLoss));
- const left=lw-S.profile.target,days=Math.round((C.end-parseD(today()))/864e5);
  const items=[
   [f(lost)+' kg',`lost of ${f(C.tLoss)} kg goal`,prog],
-  [f(left)+' kg',left>0?'to target weight':'below target weight'],
+  [f(lw)+' kg','current weight'],
   [f(lw/((S.profile.height/100)**2)),'latest BMI'],
-  [pct(last('fat')),'latest body fat'],
-  [days>=0?days+' days':fmtD(C.end),days>=0?'to planned end date':'planned end date passed']
+  [pct(last('fat')),'latest body fat']
  ];
  $('hero').innerHTML=items.map(([b,s,p])=>`<div><b${p!=null?' class="rose"':''}>${esc(b)}</b><span>${esc(s)}</span>${p!=null?`<div class="bar"><i style="width:${(p*100).toFixed(1)}%"></i></div>`:''}</div>`).join('');
 }
