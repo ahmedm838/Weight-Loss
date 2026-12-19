@@ -187,7 +187,7 @@ function calc(){
 // field spec: [key,label,type,(step|options)] or [label,fn] for computed
 const IN=(k,l,t='n',x)=>({k,l,t,x}),OUT=(l,fn)=>({l,fn});
 const SPEC={
- 'p-info':[IN('age','Age (years)','n',1),IN('height','Height (cm)','n',.5),IN('weight','Current weight (kg)','n',.1),OUT('BMI',C=>f(C.bmi,1)),
+ 'p-info':[IN('age','Age (years)','n',1),IN('height','Height (cm)','n',.5),IN('weight','Weight (kg)','n',.1),OUT('BMI',C=>f(C.bmi,1)),
   IN('lifestyle','Lifestyle','s',['Desk job','Lightly active','Active','Very active']),IN('exercise','Exercise','s',['No training','1–2 days/week','3–4 days/week','5+ days/week']),
   IN('sleep','Sleep','s',['Under 6 hours/night','6-7 hours/night','7-8 hours/night','8+ hours/night']),
   OUT('Step size (cm)',C=>f(C.step,0)),IN('pace','Pace (km/h)','n',.5),IN('neck','Neck (cm)','n',.5),IN('belly','Belly waist (cm)','n',.5),IN('water','Water %','n',1),
