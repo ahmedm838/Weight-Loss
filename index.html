@@ -287,7 +287,7 @@ $('chart').addEventListener('click',e=>{
  if(tipD===best.d){tipD=null;$('tip').innerHTML='';return}showTip(best.d);
 });
 function drawChart(R){
- const svg=$('chart'),W=svg.clientWidth||600,H=300,m={l:40,r:44,t:14,b:28};
+ const svg=$('chart'),W=svg.clientWidth||600,H=300,m={l:40,r:46,t:14,b:28};
  const pts=R.filter(r=>r.w!=null);if(!pts.length){svg.innerHTML='';return}
  const t=r=>parseD(r.d).getTime(),x0=t(R[0]),x1=Math.max(t(R[R.length-1]),x0+864e5);
  const tgt=S.profile.target,ws=pts.map(r=>r.w).concat(tgt);
@@ -296,18 +296,20 @@ function drawChart(R){
  const fp=R.filter(r=>r.fat!=null),fs=fp.map(r=>r.fat*100),f0=Math.floor(Math.min(...fs,15)-1),f1=Math.ceil(Math.max(...fs,30)+1);
  const YF=v=>m.t+(f1-v)/(f1-f0)*(H-m.t-m.b);
  let g='';
- const step=Math.max(1,Math.ceil((y1-y0)/6));
- for(let v=y0;v<=y1;v+=step)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#3a2843"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end" fill="#b9a9c4" font-size="12">${v}</text>`;
+ const fstep=Math.max(1,Math.ceil((f1-f0)/6));
+ for(let v=f0;v<=f1;v+=fstep)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${YF(v)}" y2="${YF(v)}" stroke="#3a2843"/><text x="${m.l-6}" y="${YF(v)+4}" text-anchor="end" fill="#8f7aa8" font-size="12">${v}%</text>`;
  const months=[];const d=new Date(x0);d.setDate(1);d.setMonth(d.getMonth()+1);
  for(;d.getTime()<=x1;d.setMonth(d.getMonth()+1))months.push(new Date(d));
  const every=W<500?2:1;
  months.forEach((mo,i)=>{if(i%every)return;g+=`<text x="${X(mo.getTime())}" y="${H-8}" text-anchor="middle" fill="#b9a9c4" font-size="12">${mo.toLocaleDateString('en-GB',{month:'short'})}</text>`});
  g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(tgt)}" y2="${Y(tgt)}" stroke="#9fe0b4" stroke-dasharray="5 5"/><text x="${W-m.r-4}" y="${Y(tgt)-6}" text-anchor="end" fill="#9fe0b4" font-size="12">Target ${f(tgt)} kg</text>`;
- const lp=pts.map(r=>({x:X(t(r)),l:S.profile.weight-r.w})),lmax=Math.max(1,...lp.map(q=>q.l),S.profile.weight-tgt);
- const YL=v=>H-m.b-(Math.max(0,v)/lmax)*(H-m.t-m.b)*0.9;
+ const lp=pts.map(r=>({x:X(t(r)),l:S.profile.weight-r.w})),lraw=Math.max(1,...lp.map(q=>q.l),S.profile.weight-tgt);
+ const lstep=lraw>12?3:lraw>6?2:1,lmax=Math.ceil(lraw/lstep)*lstep;
+ const YL=v=>m.t+(lmax-Math.max(0,v))/lmax*(H-m.t-m.b);
+ for(let v=0;v<=lmax;v+=lstep)g+=`<text x="${W-m.r+6}" y="${YL(v)+4}" fill="#ffd166" font-size="12">${v} kg</text>`;
  if(lp.length>1)g+=`<polyline fill="none" stroke="#ffd166" stroke-width="2" stroke-dasharray="2 0" points="${lp.map(q=>q.x+','+YL(q.l)).join(' ')}"/>`;
  if(fp.length>1){g+=`<polyline fill="none" stroke="#8f7aa8" stroke-width="2" points="${fp.map(r=>X(t(r))+','+YF(r.fat*100)).join(' ')}"/>`;
-  [f0,f1].forEach(v=>g+=`<text x="${W-m.r+6}" y="${YF(v)+4}" fill="#8f7aa8" font-size="12">${v}%</text>`)}
+}
  g+=`<polyline fill="none" stroke="#ff8fa3" stroke-width="3" stroke-linejoin="round" points="${pts.map(r=>X(t(r))+','+Y(r.w)).join(' ')}"/>`;
  g+=pts.map(r=>`<circle cx="${X(t(r))}" cy="${Y(r.w)}" r="4" fill="#ff8fa3"></circle>`).join('');
  const L=pts[pts.length-1];g+=`<text x="${Math.min(X(t(L)),W-m.r-60)}" y="${Y(L.w)-10}" fill="#fff" font-size="13" font-weight="600">${f(L.w)} kg</text>`;
