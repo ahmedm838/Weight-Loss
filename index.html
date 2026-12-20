@@ -299,7 +299,7 @@ function drawChart(R){
  for(;d.getTime()<=x1;d.setMonth(d.getMonth()+1))months.push(new Date(d));
  const every=W<500?2:1;
  months.forEach((mo,i)=>{if(i%every)return;g+=`<text x="${X(mo.getTime())}" y="${H-8}" text-anchor="middle" fill="#b9a9c4" font-size="12">${mo.toLocaleDateString('en-GB',{month:'short'})}</text>`});
- g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(tgt)}" y2="${Y(tgt)}" stroke="#9fe0b4" stroke-dasharray="5 5"/><text x="${W-m.r-4}" y="${Y(tgt)-6}" text-anchor="end" fill="#9fe0b4" font-size="12">Target ${f(tgt)} kg</text>`;
+ g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(tgt)}" y2="${Y(tgt)}" stroke="#9fe0b4" stroke-dasharray="5 5"/>`;
  const lp=pts.map(r=>({x:X(t(r)),l:S.profile.weight-r.w})),lraw=Math.max(1,...lp.map(q=>q.l),S.profile.weight-tgt);
  const lstep=lraw>12?3:lraw>6?2:1,lmax=Math.ceil(lraw/lstep)*lstep;
  const YL=v=>m.t+(lmax-Math.max(0,v))/lmax*(H-m.t-m.b);
