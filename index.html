@@ -59,8 +59,8 @@ nav a[aria-current=page]{background:var(--rose);color:#1a0f1f;font-weight:600}
   <div class="hero" id="hero"></div>
   <div class="chart">
     <svg id="chart" role="img" style="cursor:pointer;touch-action:manipulation" aria-label="Weight over time against target"></svg>
-    <div class="legend"><span><i style="background:var(--rose)"></i>Weight kg</span><span><i style="background:var(--dusk)"></i>Body fat %</span><span><i style="background:#ffd166"></i>Weight loss kg</span><span><i style="background:var(--good)"></i>Target weight</span></div>
-    <p class="mute" style="font-size:13px;margin:0 4px 6px">Tap a point to see its weight and body fat.</p>
+    <div class="legend"><span><i style="background:var(--rose)"></i>Weight kg</span><span><i style="background:#ffd166"></i>Weight loss kg</span><span><i style="background:var(--good)"></i>Target weight</span></div>
+    <p class="mute" style="font-size:13px;margin:0 4px 6px">Tap a point to see its weight and weight lost.</p>
   </div>
 </header>
 
@@ -272,14 +272,13 @@ $('add').addEventListener('submit',e=>{
 let CH=null,tipD=null;
 function showTip(d){
  if(!CH)return;const r=CH.pts.find(p=>p.d===d);if(!r){tipD=null;$('tip').innerHTML='';return}
- tipD=d;const x=CH.X(CH.t(r)),y=CH.Y(r.w),bw=160,bh=80;
+ tipD=d;const x=CH.X(CH.t(r)),y=CH.Y(r.w),bw=150,bh=62;
  let bx=x+10;if(bx+bw>CH.W-4)bx=x-10-bw;let by=y-bh-8;if(by<4)by=y+10;
  $('tip').innerHTML=`<line x1="${x}" x2="${x}" y1="${CH.m.t}" y2="${CH.H-CH.m.b}" stroke="#fff" stroke-opacity=".35"/><circle cx="${x}" cy="${y}" r="6" fill="#ff8fa3" stroke="#fff" stroke-width="2"/>
  <rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="8" fill="#120a16" stroke="#3a2843"/>
  <text x="${bx+10}" y="${by+19}" fill="#b9a9c4" font-size="12">${esc(fmtD(parseD(r.d)))}</text>
  <text x="${bx+10}" y="${by+37}" fill="#ff8fa3" font-size="14" font-weight="600">${f(r.w)} kg</text>
- <text x="${bx+10}" y="${by+54}" fill="#ffd166" font-size="13">Lost ${f(S.profile.weight-r.w)} kg</text>
- <text x="${bx+10}" y="${by+71}" fill="#8f7aa8" font-size="13">Body fat ${r.fat!=null?pct(r.fat):'not measured'}</text>`;
+ <text x="${bx+10}" y="${by+54}" fill="#ffd166" font-size="13">Lost ${f(S.profile.weight-r.w)} kg</text>`;
 }
 $('chart').addEventListener('click',e=>{
  if(!CH||!CH.pts.length)return;const svg=$('chart'),b=svg.getBoundingClientRect(),x=(e.clientX-b.left)*CH.W/b.width;
@@ -287,17 +286,15 @@ $('chart').addEventListener('click',e=>{
  if(tipD===best.d){tipD=null;$('tip').innerHTML='';return}showTip(best.d);
 });
 function drawChart(R){
- const svg=$('chart'),W=svg.clientWidth||600,H=300,m={l:40,r:46,t:14,b:28};
+ const svg=$('chart'),W=svg.clientWidth||600,H=300,m={l:46,r:46,t:14,b:28};
  const pts=R.filter(r=>r.w!=null);if(!pts.length){svg.innerHTML='';return}
  const t=r=>parseD(r.d).getTime(),x0=t(R[0]),x1=Math.max(t(R[R.length-1]),x0+864e5);
  const tgt=S.profile.target,ws=pts.map(r=>r.w).concat(tgt);
  const y0=Math.floor(Math.min(...ws)-1),y1=Math.ceil(Math.max(...ws)+1);
  const X=v=>m.l+(v-x0)/(x1-x0)*(W-m.l-m.r),Y=v=>m.t+(y1-v)/(y1-y0)*(H-m.t-m.b);
- const fp=R.filter(r=>r.fat!=null),fs=fp.map(r=>r.fat*100),f0=Math.floor(Math.min(...fs,15)-1),f1=Math.ceil(Math.max(...fs,30)+1);
- const YF=v=>m.t+(f1-v)/(f1-f0)*(H-m.t-m.b);
  let g='';
- const fstep=Math.max(1,Math.ceil((f1-f0)/6));
- for(let v=f0;v<=f1;v+=fstep)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${YF(v)}" y2="${YF(v)}" stroke="#3a2843"/><text x="${m.l-6}" y="${YF(v)+4}" text-anchor="end" fill="#8f7aa8" font-size="12">${v}%</text>`;
+ const step=Math.max(1,Math.ceil((y1-y0)/6));
+ for(let v=y0;v<=y1;v+=step)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#3a2843"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end" fill="#ff8fa3" font-size="12">${v} kg</text>`;
  const months=[];const d=new Date(x0);d.setDate(1);d.setMonth(d.getMonth()+1);
  for(;d.getTime()<=x1;d.setMonth(d.getMonth()+1))months.push(new Date(d));
  const every=W<500?2:1;
@@ -307,9 +304,7 @@ function drawChart(R){
  const lstep=lraw>12?3:lraw>6?2:1,lmax=Math.ceil(lraw/lstep)*lstep;
  const YL=v=>m.t+(lmax-Math.max(0,v))/lmax*(H-m.t-m.b);
  for(let v=0;v<=lmax;v+=lstep)g+=`<text x="${W-m.r+6}" y="${YL(v)+4}" fill="#ffd166" font-size="12">${v} kg</text>`;
- if(lp.length>1)g+=`<polyline fill="none" stroke="#ffd166" stroke-width="2" stroke-dasharray="2 0" points="${lp.map(q=>q.x+','+YL(q.l)).join(' ')}"/>`;
- if(fp.length>1){g+=`<polyline fill="none" stroke="#8f7aa8" stroke-width="2" points="${fp.map(r=>X(t(r))+','+YF(r.fat*100)).join(' ')}"/>`;
-}
+ if(lp.length>1)g+=`<polyline fill="none" stroke="#ffd166" stroke-width="2" points="${lp.map(q=>q.x+','+YL(q.l)).join(' ')}"/>`;
  g+=`<polyline fill="none" stroke="#ff8fa3" stroke-width="3" stroke-linejoin="round" points="${pts.map(r=>X(t(r))+','+Y(r.w)).join(' ')}"/>`;
  g+=pts.map(r=>`<circle cx="${X(t(r))}" cy="${Y(r.w)}" r="4" fill="#ff8fa3"></circle>`).join('');
  const L=pts[pts.length-1];g+=`<text x="${Math.min(X(t(L)),W-m.r-60)}" y="${Y(L.w)-10}" fill="#fff" font-size="13" font-weight="600">${f(L.w)} kg</text>`;
