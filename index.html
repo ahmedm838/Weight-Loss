@@ -56,6 +56,11 @@ nav a[aria-current=page]{background:var(--rose);color:#1a0f1f;font-weight:600}
     <nav aria-label="Views"><a href="#profile" id="tab-profile">Profile &amp; goals</a><a href="#tracking" id="tab-tracking">Tracking</a></nav>
   </div>
   <div class="hero" id="hero"></div>
+  <div class="chart">
+    <svg id="chart" role="img" style="cursor:pointer;touch-action:manipulation" aria-label="Weight over time against target"></svg>
+    <div class="legend"><span><i style="background:var(--rose)"></i>Weight kg</span><span><i style="background:var(--dusk)"></i>Body fat %</span><span><i style="background:var(--good)"></i>Target weight</span></div>
+    <p class="mute" style="font-size:13px;margin:0 4px 6px">Tap a point to see its weight and body fat.</p>
+  </div>
 </header>
 
 <style>
@@ -97,10 +102,6 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
 .edit input[type=date]{width:9.5em}
 </style>
 <section class="wrap" id="view-tracking" hidden>
-  <div class="chart">
-    <svg id="chart" role="img" aria-label="Weight over time against target"></svg>
-    <div class="legend"><span><i style="background:var(--rose)"></i>Weight kg</span><span><i style="background:var(--dusk)"></i>Body fat %</span><span><i style="background:var(--good)"></i>Target weight</span></div>
-  </div>
   <form class="add" id="add">
     <label>Date<input type="date" id="f-date" required></label>
     <label>Weight kg<input type="number" id="f-w" step="0.1" inputmode="decimal"></label>
@@ -263,6 +264,22 @@ $('add').addEventListener('submit',e=>{
  renderAll();
 });
 
+let CH=null,tipD=null;
+function showTip(d){
+ if(!CH)return;const r=CH.pts.find(p=>p.d===d);if(!r){tipD=null;$('tip').innerHTML='';return}
+ tipD=d;const x=CH.X(CH.t(r)),y=CH.Y(r.w),bw=150,bh=62;
+ let bx=x+10;if(bx+bw>CH.W-4)bx=x-10-bw;let by=y-bh-8;if(by<4)by=y+10;
+ $('tip').innerHTML=`<line x1="${x}" x2="${x}" y1="${CH.m.t}" y2="${CH.H-CH.m.b}" stroke="#fff" stroke-opacity=".35"/><circle cx="${x}" cy="${y}" r="6" fill="#ff8fa3" stroke="#fff" stroke-width="2"/>
+ <rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="8" fill="#120a16" stroke="#3a2843"/>
+ <text x="${bx+10}" y="${by+19}" fill="#b9a9c4" font-size="12">${esc(fmtD(parseD(r.d)))}</text>
+ <text x="${bx+10}" y="${by+37}" fill="#ff8fa3" font-size="14" font-weight="600">${f(r.w)} kg</text>
+ <text x="${bx+10}" y="${by+54}" fill="#8f7aa8" font-size="13">Body fat ${r.fat!=null?pct(r.fat):'not measured'}</text>`;
+}
+$('chart').addEventListener('click',e=>{
+ if(!CH||!CH.pts.length)return;const svg=$('chart'),b=svg.getBoundingClientRect(),x=(e.clientX-b.left)*CH.W/b.width;
+ let best=CH.pts[0],bd=1e9;for(const p of CH.pts){const dd=Math.abs(CH.X(CH.t(p))-x);if(dd<bd){bd=dd;best=p}}
+ if(tipD===best.d){tipD=null;$('tip').innerHTML='';return}showTip(best.d);
+});
 function drawChart(R){
  const svg=$('chart'),W=svg.clientWidth||600,H=300,m={l:40,r:44,t:14,b:28};
  const pts=R.filter(r=>r.w!=null);if(!pts.length){svg.innerHTML='';return}
@@ -283,9 +300,9 @@ function drawChart(R){
  if(fp.length>1){g+=`<polyline fill="none" stroke="#8f7aa8" stroke-width="2" points="${fp.map(r=>X(t(r))+','+YF(r.fat*100)).join(' ')}"/>`;
   [f0,f1].forEach(v=>g+=`<text x="${W-m.r+6}" y="${YF(v)+4}" fill="#8f7aa8" font-size="12">${v}%</text>`)}
  g+=`<polyline fill="none" stroke="#ff8fa3" stroke-width="3" stroke-linejoin="round" points="${pts.map(r=>X(t(r))+','+Y(r.w)).join(' ')}"/>`;
- g+=pts.map(r=>`<circle cx="${X(t(r))}" cy="${Y(r.w)}" r="3" fill="#ff8fa3"><title>${esc(r.d)}: ${f(r.w)} kg</title></circle>`).join('');
+ g+=pts.map(r=>`<circle cx="${X(t(r))}" cy="${Y(r.w)}" r="4" fill="#ff8fa3"></circle>`).join('');
  const L=pts[pts.length-1];g+=`<text x="${Math.min(X(t(L)),W-m.r-60)}" y="${Y(L.w)-10}" fill="#fff" font-size="13" font-weight="600">${f(L.w)} kg</text>`;
- svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g;
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=g+'<g id="tip"></g>';CH={pts,X,Y,t,W,H,m};if(tipD)showTip(tipD);
 }
 
 function renderHero(C,last){
@@ -308,7 +325,7 @@ function route(){
  $('view-profile').hidden=v!=='profile';$('view-tracking').hidden=v!=='tracking';
  $('tab-profile').toggleAttribute('aria-current',v==='profile');$('tab-tracking').toggleAttribute('aria-current',v==='tracking');
  if(v==='profile')$('tab-profile').setAttribute('aria-current','page');else $('tab-tracking').setAttribute('aria-current','page');
- if(v==='tracking')drawChart(rowsCalc());
+ drawChart(rowsCalc());
 }
 addEventListener('hashchange',route);
 
@@ -340,7 +357,7 @@ for(const ev of ['pointerdown','keydown','scroll','touchstart','input'])addEvent
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!document.body.classList.contains('locked')){const seen=+sg('wlp-seen')||0;if(Date.now()-seen>IDLE)signOut();else active()}});
 const fresh=sg('wlp-ok')==='1'&&Date.now()-(+sg('wlp-seen')||0)<IDLE;
 if(fresh){start();active()}else{ss('wlp-ok');$('pin').focus()}
-const ro=new ResizeObserver(()=>{if(!$('view-tracking').hidden)drawChart(rowsCalc())});ro.observe($('chart'));
+const ro=new ResizeObserver(()=>{if(!document.body.classList.contains('locked'))drawChart(rowsCalc())});ro.observe($('chart'));
 }
 </script>
 </body>
