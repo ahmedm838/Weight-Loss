@@ -21,6 +21,7 @@ input,select,button{font:inherit;font-size:16px;color:var(--ink)}
 input,select{background:#120a16;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:44px;width:100%}
 button{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 16px;min-height:44px;cursor:pointer}
 button.pri{background:var(--rose);color:#1a0f1f;border-color:var(--rose);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:2px solid var(--rose);outline-offset:2px}
 .mute{color:var(--mute)}.rose{color:var(--rose)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -58,7 +59,7 @@ nav a[aria-current=page]{background:var(--rose);color:#1a0f1f;font-weight:600}
   <div class="hero" id="hero"></div>
   <div class="chart">
     <svg id="chart" role="img" style="cursor:pointer;touch-action:manipulation" aria-label="Weight over time against target"></svg>
-    <div class="legend"><span><i style="background:var(--rose)"></i>Weight kg</span><span><i style="background:var(--dusk)"></i>Body fat %</span><span><i style="background:var(--good)"></i>Target weight</span></div>
+    <div class="legend"><span><i style="background:var(--rose)"></i>Weight kg</span><span><i style="background:var(--dusk)"></i>Body fat %</span><span><i style="background:#ffd166"></i>Weight loss kg</span><span><i style="background:var(--good)"></i>Target weight</span></div>
     <p class="mute" style="font-size:13px;margin:0 4px 6px">Tap a point to see its weight and body fat.</p>
   </div>
 </header>
@@ -81,7 +82,9 @@ section{padding:8px 0 40px}
     <div class="card"><h3>Goals &amp; targets</h3><div id="p-goals"></div></div>
     <div class="card"><h3>Timeline</h3><div id="p-time"></div></div>
   </div>
-  <p class="note">Values in boxes can be edited; the rest are worked out the same way as in your spreadsheet. Body fat uses the US Navy neck/waist formula. Changes save in this browser automatically.</p>
+  <p class="note">Values in boxes can be edited; the rest are worked out the same way as in your spreadsheet. Body fat uses the US Navy neck/waist formula. Press Save to keep your changes; anything not saved is discarded when you leave or reload.</p>
+  <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px"><button class="pri" type="button" id="p-save" disabled>Save changes</button><button type="button" id="p-cancel" hidden>Discard changes</button></div>
+  <p class="note" id="p-msg"></p>
 </section>
 
 <style>
@@ -145,11 +148,11 @@ const hdr=()=>({Accept:'application/vnd.github+json',...(token?{Authorization:'B
 const b64=t=>{const u=new TextEncoder().encode(t);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
 const unb64=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\n/g,'')),c=>c.charCodeAt(0)));
 async function getFile(){const r=await fetch(API+'?t='+Date.now(),{headers:hdr(),cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw new Error('GitHub answered '+r.status);return r.json()}
-async function loadRemote(){const j=await getFile();if(!j){fileSha=null;return}fileSha=j.sha;const d=JSON.parse(unb64(j.content));S={profile:{...SEED.profile,...(d.profile||{})},entries:Array.isArray(d.entries)?d.entries:[]}}
+async function loadRemote(){const j=await getFile();if(!j){fileSha=null;return}fileSha=j.sha;const d=JSON.parse(unb64(j.content));S={profile:{...SEED.profile,...(d.profile||{})},entries:Array.isArray(d.entries)?d.entries:[]};savedProfile=clone(S.profile)}
 async function push(note){
  if(!token){status('Connect to GitHub below to save changes.');return}
  status('Saving to GitHub…');
- const body={message:note||'Update data',content:b64(JSON.stringify(S,null,1))};
+ const body={message:note||'Update data',content:b64(JSON.stringify({profile:savedProfile,entries:S.entries},null,1))};
  const put=()=>fetch(API,{method:'PUT',headers:{...hdr(),'Content-Type':'application/json'},body:JSON.stringify({...body,...(fileSha?{sha:fileSha}:{})})});
  let r=await put();
  if(r.status===409||r.status===422){const j=await getFile();fileSha=j?j.sha:null;r=await put()}
@@ -159,7 +162,9 @@ async function push(note){
 }
 let queue=Promise.resolve();
 const save=note=>{queue=queue.then(()=>push(note)).catch(e=>status('Saving failed: '+e.message));return queue};
-let ptimer;const saveLater=()=>{clearTimeout(ptimer);ptimer=setTimeout(()=>save('Update profile'),1500)};
+let savedProfile=clone(S.profile);
+const dirty=()=>JSON.stringify(S.profile)!==JSON.stringify(savedProfile);
+function saveUi(){const b=document.getElementById('p-save');if(b){b.disabled=!dirty();document.getElementById('p-cancel').hidden=!dirty()}}
 function status(t){const m=document.getElementById('msg');if(m)m.textContent=t}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -193,7 +198,7 @@ const SPEC={
   IN('sleep','Sleep','s',['Under 6 hours/night','6-7 hours/night','7-8 hours/night','8+ hours/night']),
   OUT('Step size (cm)',C=>f(C.step,0)),IN('pace','Pace (km/h)','n',.5),IN('neck','Neck (cm)','n',.5),IN('belly','Belly waist (cm)','n',.5),IN('water','Water %','n',1),
   OUT('Fat %',C=>pct(C.fat)),OUT('Others %',C=>pct(C.others)),OUT('Fat mass (kg)',C=>f(C.fatMass,1)),OUT('Fat-free mass (kg)',C=>f(C.ffm,1)),OUT('Water mass (kg)',C=>f(C.waterMass,1)),OUT('Other solids (kg)',C=>f(C.solids,1))],
- 'p-goals':[IN('maxBmi','Max healthy BMI','n',.1),OUT('Max weight (kg)',C=>f(C.maxW,1)),IN('target','Target weight (kg)','n',.1),OUT('Target BMI',C=>f(C.tBmi,1)),
+ 'p-goals':[OUT('Max healthy BMI',()=>f(S.profile.maxBmi,1)),OUT('Max weight (kg)',C=>f(C.maxW,1)),IN('target','Target weight (kg)','n',.1),OUT('Target BMI',C=>f(C.tBmi,1)),
   OUT('Target weight loss (kg)',C=>f(C.tLoss,1)),OUT('Healthy loss / week (kg)',C=>f(C.healthy,2)),OUT('Fat mass change (kg)',C=>f(C.fatLoss,1)),OUT('Water mass change (kg)',C=>f(C.waterGain,1)),OUT('Other solids change (kg)',C=>f(C.solidsChange,1)),
   IN('tNeck','Target neck (cm)','n',.5),IN('tBelly','Target belly waist (cm)','n',.5),IN('tWater','Target water %','n',1),IN('tFat','Target fat %','n',1),
   OUT('Target others %',C=>pct(C.tOthers)),OUT('Target fat mass (kg)',C=>f(C.tFatMass,1)),OUT('Target fat-free mass (kg)',C=>f(C.tFfm,1)),OUT('Target water mass (kg)',C=>f(C.tWaterMass,1)),OUT('Target other solids (kg)',C=>f(C.tSolids,1))],
@@ -225,7 +230,7 @@ document.addEventListener('input',e=>{
  const id=e.target.id;if(!id.startsWith('in-'))return;
  const k=id.slice(3),it=Object.values(SPEC).flat().find(x=>x.k===k);
  if(it.t==='n'){const v=num(e.target.value);if(v==null)return;S.profile[k]=v}else{if(!e.target.value)return;S.profile[k]=e.target.value}
- saveLater();renderAll();
+ renderAll();saveUi();
 });
 
 function rowsCalc(){
@@ -267,13 +272,14 @@ $('add').addEventListener('submit',e=>{
 let CH=null,tipD=null;
 function showTip(d){
  if(!CH)return;const r=CH.pts.find(p=>p.d===d);if(!r){tipD=null;$('tip').innerHTML='';return}
- tipD=d;const x=CH.X(CH.t(r)),y=CH.Y(r.w),bw=150,bh=62;
+ tipD=d;const x=CH.X(CH.t(r)),y=CH.Y(r.w),bw=160,bh=80;
  let bx=x+10;if(bx+bw>CH.W-4)bx=x-10-bw;let by=y-bh-8;if(by<4)by=y+10;
  $('tip').innerHTML=`<line x1="${x}" x2="${x}" y1="${CH.m.t}" y2="${CH.H-CH.m.b}" stroke="#fff" stroke-opacity=".35"/><circle cx="${x}" cy="${y}" r="6" fill="#ff8fa3" stroke="#fff" stroke-width="2"/>
  <rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="8" fill="#120a16" stroke="#3a2843"/>
  <text x="${bx+10}" y="${by+19}" fill="#b9a9c4" font-size="12">${esc(fmtD(parseD(r.d)))}</text>
  <text x="${bx+10}" y="${by+37}" fill="#ff8fa3" font-size="14" font-weight="600">${f(r.w)} kg</text>
- <text x="${bx+10}" y="${by+54}" fill="#8f7aa8" font-size="13">Body fat ${r.fat!=null?pct(r.fat):'not measured'}</text>`;
+ <text x="${bx+10}" y="${by+54}" fill="#ffd166" font-size="13">Lost ${f(S.profile.weight-r.w)} kg</text>
+ <text x="${bx+10}" y="${by+71}" fill="#8f7aa8" font-size="13">Body fat ${r.fat!=null?pct(r.fat):'not measured'}</text>`;
 }
 $('chart').addEventListener('click',e=>{
  if(!CH||!CH.pts.length)return;const svg=$('chart'),b=svg.getBoundingClientRect(),x=(e.clientX-b.left)*CH.W/b.width;
@@ -297,6 +303,9 @@ function drawChart(R){
  const every=W<500?2:1;
  months.forEach((mo,i)=>{if(i%every)return;g+=`<text x="${X(mo.getTime())}" y="${H-8}" text-anchor="middle" fill="#b9a9c4" font-size="12">${mo.toLocaleDateString('en-GB',{month:'short'})}</text>`});
  g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(tgt)}" y2="${Y(tgt)}" stroke="#9fe0b4" stroke-dasharray="5 5"/><text x="${W-m.r-4}" y="${Y(tgt)-6}" text-anchor="end" fill="#9fe0b4" font-size="12">Target ${f(tgt)} kg</text>`;
+ const lp=pts.map(r=>({x:X(t(r)),l:S.profile.weight-r.w})),lmax=Math.max(1,...lp.map(q=>q.l),S.profile.weight-tgt);
+ const YL=v=>H-m.b-(Math.max(0,v)/lmax)*(H-m.t-m.b)*0.9;
+ if(lp.length>1)g+=`<polyline fill="none" stroke="#ffd166" stroke-width="2" stroke-dasharray="2 0" points="${lp.map(q=>q.x+','+YL(q.l)).join(' ')}"/>`;
  if(fp.length>1){g+=`<polyline fill="none" stroke="#8f7aa8" stroke-width="2" points="${fp.map(r=>X(t(r))+','+YF(r.fat*100)).join(' ')}"/>`;
   [f0,f1].forEach(v=>g+=`<text x="${W-m.r+6}" y="${YF(v)+4}" fill="#8f7aa8" font-size="12">${v}%</text>`)}
  g+=`<polyline fill="none" stroke="#ff8fa3" stroke-width="3" stroke-linejoin="round" points="${pts.map(r=>X(t(r))+','+Y(r.w)).join(' ')}"/>`;
@@ -338,6 +347,16 @@ $('gh-form').addEventListener('submit',async e=>{
  token=t;try{localStorage.setItem('wlp-token',t)}catch(x){}$('gh-token').value='';ghUi();status('Connected. Changes will save to GitHub.');
 });
 $('gh-out').onclick=()=>{token=null;try{localStorage.removeItem('wlp-token')}catch(x){}ghUi();status('Disconnected on this device.')};
+$('p-save').onclick=async()=>{
+ if(!dirty())return;
+ if(!token){$('p-msg').textContent='Connect to GitHub on the Tracking tab first, then press Save.';return}
+ const prev=savedProfile;savedProfile=clone(S.profile);saveUi();$('p-msg').textContent='Saving…';
+ await save('Update profile');
+ const ok=/Saved/.test($('msg').textContent);
+ if(!ok){savedProfile=prev;saveUi()}
+ $('p-msg').textContent=ok?'Saved to GitHub.':$('msg').textContent;
+};
+$('p-cancel').onclick=()=>{S.profile=clone(savedProfile);buildProfile();renderAll();saveUi();$('p-msg').textContent='Changes discarded.'};
 const HASH='19aab7f4503a692ebe10cc414cfa69e92cec950e42d414aab441c06f372cdf00';
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 async function start(){document.body.classList.remove('locked');$('f-date').value=today();
