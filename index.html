@@ -45,7 +45,7 @@ nav{display:flex;gap:6px;background:var(--panel);border-radius:12px;padding:4px}
 nav a{color:var(--mute);text-decoration:none;padding:10px 16px;border-radius:9px;min-height:44px;display:flex;align-items:center}
 nav a[aria-current=page]{background:var(--rose);color:#1a0f1f;font-weight:600}
 .hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:20px;margin:24px 0}
-.hero b{display:block;font:300 clamp(30px,5vw,46px)/1.05 "Inter Tight",sans-serif}
+.hero b{display:block;white-space:nowrap;font:300 clamp(30px,5vw,46px)/1.05 "Inter Tight",sans-serif}
 .hero span{font-size:14px;color:var(--mute)}
 .bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:6px}
 .bar i{display:block;height:100%;background:var(--rose)}
@@ -312,7 +312,7 @@ function renderHero(C,last){
   [f(lw)+' kg','current weight'],
   [f(lw/((S.profile.height/100)**2)),'latest BMI'],
   [pct(last('fat')),'latest body fat'],
-  [last('d')?fmtD(parseD(last('d'))):'—','latest entry']
+  [last('d')?(d=>d.getDate()+' '+d.toLocaleDateString('en-GB',{month:'short'})+'. '+String(d.getFullYear()).slice(2))(parseD(last('d'))):'—','latest entry']
  ];
  $('hero').innerHTML=items.map(([b,s,p])=>`<div><b${p!=null?' class="rose"':''}>${esc(b)}</b><span>${esc(s)}</span>${p!=null?`<div class="bar"><i style="width:${(p*100).toFixed(1)}%"></i></div>`:''}</div>`).join('');
 }
