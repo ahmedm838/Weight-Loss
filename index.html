@@ -42,7 +42,7 @@ body:not(.locked) #lock{display:none}
 <style>
 header{padding:28px 0 8px}
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
-nav{display:flex;gap:6px;background:var(--panel);border-radius:12px;padding:4px}
+nav{display:flex;flex-wrap:wrap;gap:6px;background:var(--panel);border-radius:12px;padding:4px}
 nav a{color:var(--mute);text-decoration:none;padding:10px 16px;border-radius:9px;min-height:44px;display:flex;align-items:center}
 nav a[aria-current=page]{background:var(--rose);color:#1a0f1f;font-weight:600}
 .hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:20px;margin:24px 0}
@@ -54,7 +54,7 @@ nav a[aria-current=page]{background:var(--rose);color:#1a0f1f;font-weight:600}
 <header class="wrap">
   <div class="top">
     <h1>Weight loss plan</h1>
-    <nav aria-label="Views"><a href="#profile" id="tab-profile">Profile &amp; goals</a><a href="#tracking" id="tab-tracking">Tracking</a></nav>
+    <nav aria-label="Views"><a href="#profile" id="tab-profile">Profile &amp; goals</a><a href="#tracking" id="tab-tracking">Tracking</a><a href="#settings" id="tab-settings">Settings</a></nav>
   </div>
   <div class="hero" id="hero"></div>
   <div class="chart">
@@ -130,6 +130,34 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
   <p class="note" id="msg"></p>
 </section>
 
+<style>
+.frow{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:12px 0;border-bottom:1px solid var(--line)}
+.frow:last-child{border:0}
+.fhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline}
+.fhead b{font-weight:500}
+.fhead output{font-variant-numeric:tabular-nums;color:var(--rose);font-weight:600}
+.frow input{font:14px/1.4 ui-monospace,Menlo,monospace;text-align:start}
+.frow .err{color:#ff6b6b;font-size:13px}
+.frow small{color:var(--mute);font-size:12px}
+.frow button{min-height:32px;padding:0 10px;font-size:13px}
+.vars{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.vars code{background:#120a16;border:1px solid var(--line);border-radius:6px;padding:2px 6px;font-size:13px}
+</style>
+<section class="wrap" id="view-settings" hidden>
+  <div class="cols">
+    <div class="card" style="grid-column:1/-1">
+      <h3>Formulas</h3>
+      <p class="mute" style="margin:0;font-size:14px">Edit how each Profile &amp; goals value is worked out. Use + − * / ^, brackets, and log10, sqrt, abs, floor, ceil, round, min, max. Body fat (fat) and BMI (bmi) are also used for each row on Tracking. Fat values are fractions (0.17 = 17%).</p>
+      <div class="vars" id="f-vars"></div>
+    </div>
+    <div class="card"><h3>Body composition</h3><div id="f-g1"></div></div>
+    <div class="card"><h3>Goals &amp; targets</h3><div id="f-g2"></div></div>
+    <div class="card"><h3>Timeline</h3><div id="f-g3"></div></div>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px"><button class="pri" type="button" id="f-save" disabled>Save formulas</button><button type="button" id="f-cancel" hidden>Discard changes</button></div>
+  <p class="note" id="f-msg"></p>
+</section>
+
 <script>
 {
 const KEY='wlp-v1';
@@ -148,11 +176,11 @@ const hdr=()=>({Accept:'application/vnd.github+json',...(token?{Authorization:'B
 const b64=t=>{const u=new TextEncoder().encode(t);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s)};
 const unb64=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\n/g,'')),c=>c.charCodeAt(0)));
 async function getFile(){const r=await fetch(API+'?t='+Date.now(),{headers:hdr(),cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw new Error('GitHub answered '+r.status);return r.json()}
-async function loadRemote(){const j=await getFile();if(!j){fileSha=null;return}fileSha=j.sha;const d=JSON.parse(unb64(j.content));S={profile:{...SEED.profile,...(d.profile||{})},entries:Array.isArray(d.entries)?d.entries:[]};savedProfile=clone(S.profile)}
+async function loadRemote(){const j=await getFile();if(!j){fileSha=null;return}fileSha=j.sha;const d=JSON.parse(unb64(j.content));S={profile:{...SEED.profile,...(d.profile||{})},entries:Array.isArray(d.entries)?d.entries:[]};savedProfile=clone(S.profile);F=d.formulas&&typeof d.formulas==='object'?{...d.formulas}:{};savedF={...F}}
 async function push(note){
  if(!token){status('Connect to GitHub below to save changes.');return}
  status('Saving to GitHub…');
- const body={message:note||'Update data',content:b64(JSON.stringify({profile:savedProfile,entries:S.entries},null,1))};
+ const body={message:note||'Update data',content:b64(JSON.stringify({profile:savedProfile,...(Object.keys(savedF).length?{formulas:savedF}:{}),entries:S.entries},null,1))};
  const put=()=>fetch(API,{method:'PUT',headers:{...hdr(),'Content-Type':'application/json'},body:JSON.stringify({...body,...(fileSha?{sha:fileSha}:{})})});
  let r=await put();
  if(r.status===409||r.status===422){const j=await getFile();fileSha=j?j.sha:null;r=await put()}
@@ -175,18 +203,50 @@ const navyFat=(belly,neck,h)=>belly>neck&&h?(495/(1.0324-0.19077*Math.log10(bell
 const parseD=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const fmtD=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
 
+const FORMULAS=[
+ ['bmi','BMI','weight/(height/100)^2',1],['step','Step size (cm)','floor(0.41*height)',1],
+ ['fat','Fat %','(495/(1.0324-0.19077*log10(belly-neck)+0.15456*log10(height))-450)/100',1],
+ ['others','Others %','1-water/100-fat',1],['fatMass','Fat mass (kg)','fat*weight',1],['ffm','Fat-free mass (kg)','weight-fatMass',1],
+ ['waterMass','Water mass (kg)','water/100*weight',1],['solids','Other solids (kg)','weight-fatMass-waterMass',1],
+ ['maxW','Max weight (kg)','maxBmi*(height/100)^2',2],['tBmi','Target BMI','target/(height/100)^2',2],['tLoss','Target weight loss (kg)','weight-target',2],
+ ['healthy','Healthy loss / week (kg)','0.01*weight',2],['tOthers','Target others %','1-tWater/100-tFat/100',2],['tFatMass','Target fat mass (kg)','tFat/100*target',2],
+ ['tFfm','Target fat-free mass (kg)','target-tFatMass',2],['tWaterMass','Target water mass (kg)','tWater/100*target',2],['tSolids','Target other solids (kg)','target-tFatMass-tWaterMass',2],
+ ['fatLoss','Fat mass change (kg)','tFatMass-fatMass',2],['waterGain','Water mass change (kg)','tWaterMass-waterMass',2],['solidsChange','Other solids change (kg)','tSolids-solids',2],
+ ['calWeek','Calories / week','calWd*5+calWe*2',3],['defWeek','Intake deficit / week','calWeek-intake*7',3],['calFatKg','Calories / fat kg','9000*fatShare',3],
+ ['months','Required months','ceil(tLoss/(healthy*4))',3],['lossWeek','Weight loss / week (kg)','tLoss/(months*4)',3],['tDef','Target deficit / week','calFatKg*lossWeek',3],
+ ['walkDef','Walking deficit / week','tDef-defWeek',3],['steps','Required steps / week','walkDef/0.05',3],['stepsDay','Steps / day','steps/walkDays',3],
+ ['dist','Distance / walk (km)','stepsDay*step/100/1000',3],['dur','Duration / walk (min)','dist/pace*60',3]
+];
+const FDEF=Object.fromEntries(FORMULAS.map(x=>[x[0],x[2]]));
+const INPUT_VARS=['age','height','weight','pace','neck','belly','water','maxBmi','target','tNeck','tBelly','tWater','tFat','calWd','calWe','intake','fatShare','walkDays'];
+const FN={log10:Math.log10,ln:Math.log,sqrt:Math.sqrt,abs:Math.abs,floor:Math.floor,ceil:Math.ceil,round:Math.round,min:Math.min,max:Math.max};
+const fCache={};
+function compile(src){
+ if(fCache[src])return fCache[src];
+ const T=[];const re=/\s*(?:(\d+\.?\d*(?:e[+-]?\d+)?|\.\d+)|([A-Za-z_]\w*)|(\*\*|[-+*/^(),]))/gy;let m,pos=0;
+ src=String(src).replace(/[−–]/g,'-').replace(/×/g,'*').replace(/÷/g,'/');
+ while(pos<src.length){re.lastIndex=pos;m=re.exec(src);if(!m){if(/^\s*$/.test(src.slice(pos)))break;throw new Error('Unexpected "'+src.slice(pos).trim()[0]+'"')}pos=re.lastIndex;T.push(m[1]!=null?{n:+m[1]}:m[2]!=null?{v:m[2]}:{o:m[3]==='**'?'^':m[3]})}
+ let i=0;const pk=()=>T[i],eat=o=>{if(T[i]&&T[i].o===o){i++;return true}return false};
+ function expr(){let a=term();for(;;){if(eat('+')){const l=a,r=term();a=e=>l(e)+r(e)}else if(eat('-')){const l=a,r=term();a=e=>l(e)-r(e)}else return a}}
+ function term(){let a=unary();for(;;){if(eat('*')){const l=a,r=unary();a=e=>l(e)*r(e)}else if(eat('/')){const l=a,r=unary();a=e=>l(e)/r(e)}else return a}}
+ function unary(){if(eat('-')){const a=unary();return e=>-a(e)}if(eat('+'))return unary();return pow()}
+ function pow(){const b=atom();if(eat('^')){const x=unary();return e=>Math.pow(b(e),x(e))}return b}
+ function atom(){const t=T[i++];if(!t)throw new Error('Formula ends too early');
+  if(t.n!=null)return()=>t.n;
+  if(t.o==='('){const a=expr();if(!eat(')'))throw new Error('Missing )');return a}
+  if(t.v!=null){if(eat('(')){const fn=FN[t.v];if(!fn)throw new Error('Unknown function '+t.v);const args=[];if(!eat(')')){do args.push(expr());while(eat(','));if(!eat(')'))throw new Error('Missing )')}return e=>fn(...args.map(g=>g(e)))}
+   const name=t.v;return e=>{if(!(name in e))throw new Error('Unknown name '+name);return e[name]}}
+  throw new Error('Unexpected "'+t.o+'"')}
+ const fn=expr();if(i<T.length)throw new Error('Unexpected "'+(T[i].o||T[i].v||T[i].n)+'"');
+ return fCache[src]=fn;
+}
+let F={},savedF={};
+const fx=k=>F[k]||FDEF[k];
+function evalF(k,env){try{const v=compile(fx(k))(env);return isFinite(v)?v:null}catch(e){return null}}
 function calc(){
- const p=S.profile,h=p.height/100,h2=h*h,C={};
- C.bmi=p.weight/h2;C.step=Math.floor(0.41*p.height);
- C.fat=navyFat(p.belly,p.neck,p.height);C.others=1-p.water/100-C.fat;
- C.fatMass=C.fat*p.weight;C.ffm=p.weight-C.fatMass;C.waterMass=p.water/100*p.weight;C.solids=p.weight-C.fatMass-C.waterMass;
- C.maxW=p.maxBmi*h2;C.tBmi=p.target/h2;C.tLoss=p.weight-p.target;C.healthy=0.01*p.weight;
- C.tOthers=1-p.tWater/100-p.tFat/100;C.tFatMass=p.tFat/100*p.target;C.tFfm=p.target-C.tFatMass;C.tWaterMass=p.tWater/100*p.target;C.tSolids=p.target-C.tFatMass-C.tWaterMass;
- C.fatLoss=C.tFatMass-C.fatMass;C.waterGain=C.tWaterMass-C.waterMass;C.solidsChange=C.tSolids-C.solids;
- C.calWeek=p.calWd*5+p.calWe*2;C.defWeek=C.calWeek-p.intake*7;C.calFatKg=9000*p.fatShare;
- C.months=Math.ceil(C.tLoss/(C.healthy*4));C.lossWeek=C.tLoss/(C.months*4);C.tDef=C.calFatKg*C.lossWeek;
- C.walkDef=C.tDef-C.defWeek;C.steps=C.walkDef/0.05;C.stepsDay=C.steps/p.walkDays;C.dist=C.stepsDay*C.step/100/1000;C.dur=C.dist/p.pace*60;
- const s=parseD(p.start);C.end=new Date(s.getFullYear(),s.getMonth()+C.months,s.getDate());
+ const p=S.profile,C={};const env={};INPUT_VARS.forEach(k=>env[k]=+p[k]);
+ for(const [k] of FORMULAS){const v=evalF(k,env);C[k]=v;env[k]=v??NaN}
+ const s=parseD(p.start);C.end=C.months!=null?new Date(s.getFullYear(),s.getMonth()+C.months,s.getDate()):null;
  return C;
 }
 
@@ -205,7 +265,7 @@ const SPEC={
  'p-time':[IN('calWd','Calories / weekday','n',50),IN('calWe','Calories / weekend day','n',50),OUT('Calories / week',C=>f(C.calWeek,0)),IN('intake','Intake calories / day','n',50),
   OUT('Intake deficit / week',C=>f(C.defWeek,0)),IN('fatShare','Fat share of weight loss','n',.05),OUT('Calories / fat kg',C=>f(C.calFatKg,0)),OUT('Weight loss / week (kg)',C=>f(C.lossWeek,2)),
   OUT('Target deficit / week',C=>f(C.tDef,0)),OUT('Walking deficit / week',C=>f(C.walkDef,0)),OUT('Required steps / week',C=>f(C.steps,0)),IN('walkDays','Walking days / week','n',1),
-  OUT('Steps / day',C=>f(C.stepsDay,0)),OUT('Distance / walk (km)',C=>f(C.dist,2)),OUT('Duration / walk (min)',C=>f(C.dur,0)),IN('start','Start date','d'),OUT('Required months',C=>f(C.months,0)),OUT('End date',C=>fmtD(C.end))]
+  OUT('Steps / day',C=>f(C.stepsDay,0)),OUT('Distance / walk (km)',C=>f(C.dist,2)),OUT('Duration / walk (min)',C=>f(C.dur,0)),IN('start','Start date','d'),OUT('Required months',C=>f(C.months,0)),OUT('End date',C=>C.end?fmtD(C.end):'')]
 };
 
 function buildProfile(){
@@ -235,7 +295,8 @@ document.addEventListener('input',e=>{
 
 function rowsCalc(){
  const p=S.profile,h2=(p.height/100)**2;
- return S.entries.slice().sort((a,b)=>a.d<b.d?-1:1).map(e=>({...e,loss:e.w==null?null:p.weight-e.w,bmi:e.w==null?null:e.w/h2,fat:e.n!=null&&e.b!=null?navyFat(e.b,e.n,p.height):null}));
+ const base={};INPUT_VARS.forEach(k=>base[k]=+p[k]);
+ return S.entries.slice().sort((a,b)=>a.d<b.d?-1:1).map(e=>{const env={...base,weight:e.w??NaN,neck:e.n??NaN,belly:e.b??NaN};return {...e,loss:e.w==null?null:p.weight-e.w,bmi:e.w==null?null:evalF('bmi',env),fat:e.n!=null&&e.b!=null?evalF('fat',env):null}});
 }
 let editing=null;
 function renderTracking(){
@@ -323,14 +384,12 @@ function renderHero(C,last){
  $('hero').innerHTML=items.map(([b,s,p])=>`<div><b${p!=null?' class="rose"':''}>${esc(b)}</b><span>${esc(s)}</span>${p!=null?`<div class="bar"><i style="width:${(p*100).toFixed(1)}%"></i></div>`:''}</div>`).join('');
 }
 
-function renderAll(){const C=renderProfile(),{last}=renderTracking();renderHero(C,last)}
+function renderAll(){const C=renderProfile(),{last}=renderTracking();renderHero(C,last);if($('f-g1').firstChild)renderSettings()}
 function msg(t){$('msg').textContent=t}
 
 function route(){
- const v=location.hash==='#tracking'?'tracking':'profile';
- $('view-profile').hidden=v!=='profile';$('view-tracking').hidden=v!=='tracking';
- $('tab-profile').toggleAttribute('aria-current',v==='profile');$('tab-tracking').toggleAttribute('aria-current',v==='tracking');
- if(v==='profile')$('tab-profile').setAttribute('aria-current','page');else $('tab-tracking').setAttribute('aria-current','page');
+ const h=location.hash.slice(1),v=['tracking','settings'].includes(h)?h:'profile';
+ for(const n of ['profile','tracking','settings']){$('view-'+n).hidden=v!==n;const t=$('tab-'+n);if(v===n)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current')}
  drawChart(rowsCalc());
 }
 addEventListener('hashchange',route);
@@ -354,11 +413,36 @@ $('p-save').onclick=async()=>{
  $('p-msg').textContent=ok?'Saved to GitHub.':$('msg').textContent;
 };
 $('p-cancel').onclick=()=>{S.profile=clone(savedProfile);buildProfile();renderAll();saveUi();$('p-msg').textContent='Changes discarded.'};
+const fDirty=()=>JSON.stringify(F)!==JSON.stringify(savedF);
+function buildSettings(){
+ $('f-vars').innerHTML='<span class="mute" style="font-size:13px;width:100%">Inputs you can use:</span>'+INPUT_VARS.map(v=>`<code>${v}</code>`).join('');
+ for(const g of [1,2,3])$('f-g'+g).innerHTML=FORMULAS.filter(x=>x[3]===g).map(([k,l])=>`<div class="frow"><div class="fhead"><b>${esc(l)} <small>(${k})</small></b><output id="fo-${k}"></output></div><input id="fi-${k}" data-f="${k}" value="${esc(fx(k))}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(l)} formula"><div class="fhead"><span class="err" id="fe-${k}"></span><button type="button" data-reset="${k}"${F[k]?'':' hidden'}>Use default</button></div></div>`).join('');
+ renderSettings();
+}
+function renderSettings(){
+ const p=S.profile,env={};INPUT_VARS.forEach(k=>env[k]=+p[k]);let bad=0;
+ for(const [k] of FORMULAS){let v=null,err='';try{v=compile(fx(k))(env);if(!isFinite(v)){err='Result is not a number';v=null}}catch(e){err=e.message;bad++}
+  env[k]=v??NaN;const o=$('fo-'+k);if(!o)continue;o.textContent=v==null?'—':(Math.abs(v)<1&&v!==0?f(v,4):f(v,2));$('fe-'+k).textContent=err;
+  const r=document.querySelector(`[data-reset="${k}"]`);if(r)r.hidden=!F[k]}
+ $('f-save').disabled=!fDirty()||bad>0;$('f-cancel').hidden=!fDirty();
+ if(bad)$('f-msg').textContent='Fix the formulas marked in red before saving.';else if($('f-msg').textContent.startsWith('Fix'))$('f-msg').textContent='';
+}
+$('view-settings').addEventListener('input',e=>{const k=e.target.dataset.f;if(!k)return;const v=e.target.value.trim();if(!v||v===FDEF[k])delete F[k];else F[k]=v;renderSettings();renderAll()});
+$('view-settings').addEventListener('click',e=>{const k=e.target.dataset&&e.target.dataset.reset;if(!k)return;delete F[k];$('fi-'+k).value=FDEF[k];renderSettings();renderAll()});
+$('f-save').onclick=async()=>{
+ if(!fDirty())return;
+ if(!token){$('f-msg').textContent='Connect to GitHub on the Tracking tab first, then press Save.';return}
+ const prev=savedF;savedF={...F};renderSettings();$('f-msg').textContent='Saving…';
+ await save('Update formulas');
+ const ok=/Saved/.test($('msg').textContent);if(!ok){savedF=prev}
+ renderSettings();$('f-msg').textContent=ok?'Saved to GitHub.':$('msg').textContent;
+};
+$('f-cancel').onclick=()=>{F={...savedF};buildSettings();renderAll();$('f-msg').textContent='Changes discarded.'};
 const HASH='19aab7f4503a692ebe10cc414cfa69e92cec950e42d414aab441c06f372cdf00';
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 async function start(){document.body.classList.remove('locked');$('f-date').value=today();
  try{await loadRemote()}catch(e){status('Could not load data from GitHub ('+e.message+'). Showing defaults.')}
- buildProfile();renderAll();ghUi();route()}
+ buildProfile();renderAll();buildSettings();ghUi();route()}
 $('unlock').addEventListener('submit',async e=>{
  e.preventDefault();
  if(await sha($('pin').value)===HASH){ss('wlp-ok','1');$('pin').value='';start();active()}
