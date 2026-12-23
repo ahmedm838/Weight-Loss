@@ -23,6 +23,9 @@
   "walkDays": 7,
   "start": "2026-07-15"
  },
+ "formulas": {
+  "healthy": "0.7"
+ },
  "entries": [
   {
    "d": "2026-07-15",
