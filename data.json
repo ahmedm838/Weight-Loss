@@ -16,11 +16,11 @@
   "tBelly": 80,
   "tWater": 62,
   "tFat": 12,
-  "calWd": 2000,
-  "calWe": 1750,
+  "calWd": 2100,
+  "calWe": 1500,
   "intake": 1500,
   "fatShare": 0.85,
-  "walkDays": 7,
+  "walkDays": 5,
   "start": "2026-07-15"
  },
  "formulas": {
