@@ -57,7 +57,7 @@ nav a[aria-current=page]{background:var(--rose);color:#1a0f1f;font-weight:600}
     <nav aria-label="Views"><a href="#profile" id="tab-profile">Profile &amp; goals</a><a href="#tracking" id="tab-tracking">Tracking</a><a href="#calculators" id="tab-calculators">Calculators</a><a href="#settings" id="tab-settings">Settings</a></nav>
   </div>
   <div class="hero" id="hero"></div>
-  <div class="chart">
+  <div class="chart" id="chart-box">
     <svg id="chart" role="img" style="cursor:pointer;touch-action:manipulation" aria-label="Weight over time against target"></svg>
     <div class="legend"><span><i style="background:var(--rose)"></i>Weight kg</span><span><i style="background:#ffd166"></i>Weight loss kg</span><span><i style="background:var(--good)"></i>Target weight</span></div>
     <p class="mute" style="font-size:13px;margin:0 4px 6px">Tap a point to see its weight and weight lost.</p>
@@ -423,7 +423,7 @@ function msg(t){$('msg').textContent=t}
 function route(){
  const h=location.hash.slice(1),v=['tracking','calculators','settings'].includes(h)?h:'profile';
  for(const n of ['profile','tracking','calculators','settings']){$('view-'+n).hidden=v!==n;const t=$('tab-'+n);if(v===n)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current')}
- drawChart(rowsCalc());
+ $('chart-box').hidden=v!=='profile';if(v==='profile')drawChart(rowsCalc());
 }
 addEventListener('hashchange',route);
 
@@ -530,7 +530,7 @@ for(const ev of ['pointerdown','keydown','scroll','touchstart','input'])addEvent
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!document.body.classList.contains('locked')){const seen=+sg('wlp-seen')||0;if(Date.now()-seen>IDLE)signOut();else active()}});
 const fresh=sg('wlp-ok')==='1'&&Date.now()-(+sg('wlp-seen')||0)<IDLE;
 if(fresh){start();active()}else{ss('wlp-ok');$('pin').focus()}
-const ro=new ResizeObserver(()=>{if(!document.body.classList.contains('locked'))drawChart(rowsCalc())});ro.observe($('chart'));
+const ro=new ResizeObserver(()=>{if(!document.body.classList.contains('locked')&&!$('chart-box').hidden)drawChart(rowsCalc())});ro.observe($('chart'));
 }
 </script>
 </body>
