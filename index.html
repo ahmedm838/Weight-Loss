@@ -167,10 +167,12 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
       <label>Height cm<input type="number" id="c-h" step="0.5" inputmode="decimal"></label>
       <label>Age years<input type="number" id="c-a" step="1" inputmode="numeric"></label>
       <label>Neck cm<input type="number" id="c-n" step="0.5" inputmode="decimal"></label>
+      <label>Sex<select id="c-sex"><option value="m" selected>Male</option><option value="f">Female</option></select></label>
       <label>Belly (at belly button) cm<input type="number" id="c-b" step="0.5" inputmode="decimal"></label>
+      <label id="c-hip-l" hidden>Hips (widest point) cm<input type="number" id="c-hip" step="0.5" inputmode="decimal"></label>
       <label>Activity level<select id="c-act"><option value="1.2">Sedentary</option><option value="1.375" selected>Light (1–3 days/week)</option><option value="1.55">Moderate (3–5 days/week)</option><option value="1.725">Active (6–7 days/week)</option><option value="1.9">Very active</option></select></label>
     </div>
-    <p class="note" style="margin-bottom:0">Starts with your latest values; change any box to try other numbers. Nothing here is saved. Formulas and ranges are for men.</p>
+    <p class="note" style="margin-bottom:0">Starts with your latest values; change any box to try other numbers. Nothing here is saved. Women also need a hip measurement for body fat.</p>
   </div>
   <div class="cols" id="c-out"></div>
 </section>
@@ -185,7 +187,7 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
     <div class="card"><h3>Body composition</h3><div id="f-g1"></div></div>
     <div class="card"><h3>Goals &amp; targets</h3><div id="f-g2"></div></div>
     <div class="card"><h3>Timeline</h3><div id="f-g3"></div></div>
-    <div class="card"><h3>Calculators page</h3><p class="mute" style="margin:0 0 4px;font-size:13px">Uses the values typed on Calculators: weight, height, age, neck, belly, activity (1.2–1.9), plus bmi and fat.</p><div id="f-g4"></div></div>
+    <div class="card"><h3>Calculators page</h3><p class="mute" style="margin:0 0 4px;font-size:13px">Uses the values typed on Calculators: weight, height, age, neck, belly, hip, activity (1.2–1.9), male (1 or 0), plus bmi and fat. Shows the <span id="f-sex">male</span> formulas, matching the sex picked on Calculators.</p><div id="f-g4"></div></div>
   </div>
   <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px"><button class="pri" type="button" id="f-save" disabled>Save formulas</button><button type="button" id="f-cancel" hidden>Discard changes</button></div>
   <p class="note" id="f-msg"></p>
@@ -251,16 +253,21 @@ const FORMULAS=[
  ['dist','Distance / walk (km)','stepsDay*step/100/1000',3],['dur','Duration / walk (min)','dist/pace*60',3]
 ];
 const CFORMULAS=[
- ['cBmr','BMR (kcal/day)','10*weight+6.25*height-5*age+5',4],['cTdee','Calories to keep weight (kcal/day)','cBmr*activity',4],
- ['cStep','Step size (cm)','0.415*height',4],['c10kKm','10k steps distance (km)','10000*cStep/100000',4],['c10kCal','10k steps calories (kcal)','0.5*weight*c10kKm',4],
+ ['cBodyFatM','Body fat (male)','(495/(1.0324-0.19077*log10(belly-neck)+0.15456*log10(height))-450)/100',4,'m','fat'],
+ ['cBodyFatF','Body fat (female)','(495/(1.29579-0.35004*log10(belly+hip-neck)+0.22100*log10(height))-450)/100',4,'f','fat'],
+ ['cBmrM','BMR (male, kcal/day)','10*weight+6.25*height-5*age+5',4,'m','cBmr'],['cBmrF','BMR (female, kcal/day)','10*weight+6.25*height-5*age-161',4,'f','cBmr'],
+ ['cTdee','Calories to keep weight (kcal/day)','cBmr*activity',4],
+ ['cStepM','Step size (male, cm)','0.415*height',4,'m','cStep'],['cStepF','Step size (female, cm)','0.413*height',4,'f','cStep'],
+ ['c10kKm','10k steps distance (km)','10000*cStep/100000',4],['c10kCal','10k steps calories (kcal)','0.5*weight*c10kKm',4],
  ['cCal','Daily calories to lose weight (kcal)','cTdee-500',4],['cProt','Protein (g/day)','2*weight',4],['cFat','Fats (g/day)','0.25*cCal/9',4],['cCarb','Carbs (g/day)','(cCal-cProt*4-cFat*9)/4',4]
 ];
 const FDEF=Object.fromEntries(FORMULAS.concat(CFORMULAS).map(x=>[x[0],x[2]]));
-const CALC_VARS=['weight','height','age','neck','belly','activity'];
-function calcEnv(){const w=num($('c-w').value),h=num($('c-h').value),a=num($('c-a').value),n=num($('c-n').value),b=num($('c-b').value);
- const env={...Object.fromEntries(INPUT_VARS.map(k=>[k,+S.profile[k]])),weight:w??NaN,height:h??NaN,age:a??NaN,neck:n??NaN,belly:b??NaN,activity:+$('c-act').value};
- env.bmi=w&&h?evalF('bmi',env)??NaN:NaN;env.fat=n&&b&&h&&b>n?evalF('fat',env)??NaN:NaN;return env}
-function calcVals(env){const V={};for(const [k] of CFORMULAS){const v=evalF(k,env);V[k]=v;env[k]=v??NaN}return V}
+const sex=()=>$('c-sex').value;
+const CF=()=>CFORMULAS.filter(x=>!x[4]||x[4]===sex());
+function calcEnv(){const w=num($('c-w').value),h=num($('c-h').value),a=num($('c-a').value),n=num($('c-n').value),b=num($('c-b').value),hp=num($('c-hip').value);
+ const env={...Object.fromEntries(INPUT_VARS.map(k=>[k,+S.profile[k]])),weight:w??NaN,height:h??NaN,age:a??NaN,neck:n??NaN,belly:b??NaN,hip:hp??NaN,activity:+$('c-act').value,male:sex()==='m'?1:0};
+ env.bmi=w&&h?evalF('bmi',env)??NaN:NaN;return env}
+function calcVals(env){const V={};for(const [k,,, ,,alias] of CF()){const v=evalF(k,env);V[k]=v;env[k]=v??NaN;if(alias){V[alias==='fat'?'bodyFat':alias]=v;env[alias]=v??NaN}}return V}
 const INPUT_VARS=['age','height','weight','pace','neck','belly','water','maxBmi','target','tFat','calWd','calWe','intake','fatShare','walkDays'];
 const FN={log10:Math.log10,ln:Math.log,sqrt:Math.sqrt,abs:Math.abs,floor:Math.floor,ceil:Math.ceil,round:Math.round,min:Math.min,max:Math.max};
 const fCache={};
@@ -461,18 +468,16 @@ $('p-cancel').onclick=()=>{S.profile=clone(savedProfile);buildProfile();renderAl
 const fDirty=()=>JSON.stringify(F)!==JSON.stringify(savedF);
 function buildSettings(){
  $('f-vars').innerHTML='<span class="mute" style="font-size:13px;width:100%">Inputs you can use (on this page, neck and belly come from your first Tracking entry, matching your starting weight):</span>'+INPUT_VARS.map(v=>`<code>${v}</code>`).join('');
- for(const g of [1,2,3,4])$('f-g'+g).innerHTML=FORMULAS.concat(CFORMULAS).filter(x=>x[3]===g).map(([k,l])=>`<div class="frow"><div class="fhead"><b>${esc(l)} <small>(${k})</small></b><output id="fo-${k}"></output></div><input id="fi-${k}" data-f="${k}" value="${esc(fx(k))}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(l)} formula"><div class="fhead"><span class="err" id="fe-${k}"></span><button type="button" data-reset="${k}"${F[k]?'':' hidden'}>Use default</button></div></div>`).join('');
+ for(const g of [1,2,3,4])$('f-g'+g).innerHTML=FORMULAS.concat(CF()).filter(x=>x[3]===g).map(([k,l])=>`<div class="frow"><div class="fhead"><b>${esc(l)} <small>(${k})</small></b><output id="fo-${k}"></output></div><input id="fi-${k}" data-f="${k}" value="${esc(fx(k))}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(l)} formula"><span class="err" id="fe-${k}"></span></div>`).join('');
  renderSettings();
 }
 function renderSettings(){
  const env=profEnv();let bad=0;
  for(const [k] of FORMULAS){let v=null,err='';try{v=compile(fx(k))(env);if(!isFinite(v)){err='Result is not a number';v=null}}catch(e){err=e.message;bad++}
-  env[k]=v??NaN;const o=$('fo-'+k);if(!o)continue;o.textContent=v==null?'—':(Math.abs(v)<1&&v!==0?f(v,4):f(v,2));$('fe-'+k).textContent=err;
-  const r=document.querySelector(`[data-reset="${k}"]`);if(r)r.hidden=!F[k]}
+  env[k]=v??NaN;const o=$('fo-'+k);if(!o)continue;o.textContent=v==null?'—':(Math.abs(v)<1&&v!==0?f(v,4):f(v,2));$('fe-'+k).textContent=err;}
  const ce=calcEnv();
- for(const [k] of CFORMULAS){let v=null,err='';try{v=compile(fx(k))(ce);if(!isFinite(v)){err='Result is not a number';v=null}}catch(e){err=e.message;bad++}
-  ce[k]=v??NaN;const o=$('fo-'+k);if(!o)continue;o.textContent=v==null?'—':f(v,v>=100?0:2);$('fe-'+k).textContent=err;
-  const r=document.querySelector(`[data-reset="${k}"]`);if(r)r.hidden=!F[k]}
+ for(const [k,,, ,,alias] of CF()){let v=null,err='';try{v=compile(fx(k))(ce);if(!isFinite(v)){err='Result is not a number';v=null}}catch(e){err=e.message;bad++}
+  ce[k]=v??NaN;if(alias)ce[alias]=v??NaN;const o=$('fo-'+k);if(!o)continue;o.textContent=v==null?'—':f(v,v>=100?0:2);$('fe-'+k).textContent=err;}
  $('f-save').disabled=!fDirty()||bad>0;$('f-cancel').hidden=!fDirty();
  if(bad)$('f-msg').textContent='Fix the formulas marked in red before saving.';else if($('f-msg').textContent.startsWith('Fix'))$('f-msg').textContent='';
 }
@@ -489,6 +494,7 @@ $('f-save').onclick=async()=>{
 $('f-cancel').onclick=()=>{F={...savedF};buildSettings();renderAll();calcRender();$('f-msg').textContent='Changes discarded.'};
 const BANDS={
  bmi:{step:.1,max:45,min:15,bands:[[18.5,'Underweight','#8ecae6'],[25,'Normal','#9fe0b4'],[30,'Overweight','#ffd166'],[35,'Obese class I','#f4a261'],[40,'Obese class II','#e76f51'],[99,'Obese class III','#c1121f']]},
+ fatF:{step:1,min:8,max:42,bands:[[14,'Essential fat','#8ecae6'],[21,'Athletes','#9fe0b4'],[25,'Fitness','#b5e48c'],[32,'Average','#ffd166'],[99,'Obese','#e76f51']]},
  fat:{step:1,min:2,max:35,bands:[[6,'Essential fat','#8ecae6'],[14,'Athletes','#9fe0b4'],[18,'Fitness','#b5e48c'],[25,'Average','#ffd166'],[99,'Obese','#e76f51']]},
  whtr:{step:.01,min:.35,max:.75,bands:[[.43,'Slim','#8ecae6'],[.5,'Healthy','#9fe0b4'],[.6,'Increased risk','#ffd166'],[99,'High risk','#e76f51']]}
 };
@@ -507,19 +513,18 @@ function calcInit(){
  calcRender();
 }
 function calcRender(){
- const w=num($('c-w').value),h=num($('c-h').value),a=num($('c-a').value),n=num($('c-n').value),b=num($('c-b').value);
- const env={...Object.fromEntries(INPUT_VARS.map(k=>[k,+S.profile[k]])),weight:w??NaN,height:h??NaN,age:a??NaN,neck:n??NaN,belly:b??NaN};
- const bmi=w&&h?evalF('bmi',env):null,fat=n&&b&&h&&b>n?evalF('fat',env):null,whtr=b&&h?b/h:null;
- const V=calcVals(calcEnv()),bmr=V.cBmr,act=+$('c-act').value;
+ const w=num($('c-w').value),h=num($('c-h').value),b=num($('c-b').value),fem=sex()==='f';$('c-hip-l').hidden=!fem;
+ const env=calcEnv(),V=calcVals(env),bmi=isFinite(env.bmi)?env.bmi:null,fat=V.bodyFat!=null&&V.bodyFat>0?V.bodyFat:null,whtr=b&&h?b/h:null;
+ const bmr=V.cBmr,act=+$('c-act').value;
  const one=(v,d)=>v==null?'—':f(v,d);
- const sB=scale('bmi',bmi,v=>f(v,1)),sF=scale('fat',fat==null?null:fat*100,v=>f(v,0)+'%'),sW=scale('whtr',whtr,v=>f(v,2));
+ const sB=scale('bmi',bmi,v=>f(v,1)),sF=scale(fem?'fatF':'fat',fat==null?null:fat*100,v=>f(v,0)+'%'),sW=scale('whtr',whtr,v=>f(v,2));
  const lo=h?18.5*(h/100)**2:null,hi=h?24.9*(h/100)**2:null;
  const ACT=[['Sedentary (desk job, little exercise)',1.2],['Light (exercise 1–3 days/week)',1.375],['Moderate (3–5 days/week)',1.55],['Active (6–7 days/week)',1.725],['Very active (hard daily training)',1.9]];
  $('c-out').innerHTML=`
  <div class="card"><h3>BMI</h3><div class="big">${one(bmi,1)}</div><div class="cat">${esc(sB.cat||'Enter weight and height')}</div>${sB.html}
   <p class="note">Healthy weight for your height: ${lo?f(lo,1)+' – '+f(hi,1)+' kg':'—'}</p></div>
- <div class="card"><h3>Body fat %</h3><div class="big">${fat==null?'—':pct(fat)}</div><div class="cat">${esc(sF.cat||'Enter height, neck and belly')}</div>${sF.html}
-  <p class="note">${fat!=null&&w?'Fat mass '+f(fat*w,1)+' kg · lean mass '+f(w-fat*w,1)+' kg. ':''}US Navy method; ranges from the American Council on Exercise.</p></div>
+ <div class="card"><h3>Body fat %</h3><div class="big">${fat==null?'—':pct(fat)}</div><div class="cat">${esc(sF.cat||(fem?'Enter height, neck, belly and hips':'Enter height, neck and belly'))}</div>${sF.html}
+  <p class="note">${fat!=null&&w?'Fat mass '+f(fat*w,1)+' kg · lean mass '+f(w-fat*w,1)+' kg. ':''}US Navy method; ranges for ${fem?'women':'men'} from the American Council on Exercise.</p></div>
  <div class="card"><h3>BMR (calories at rest)</h3><div class="big">${bmr==null?'—':f(bmr,0)}</div><div class="cat">kcal per day</div>
   <table class="ref">${ACT.map(([l,x])=>`<tr class="${x===act?'on':''}"><td>${l}</td><td>${bmr==null?'—':f(bmr*x,0)+' kcal'}</td></tr>`).join('')}</table>
   <p class="note">Mifflin-St Jeor formula. The table shows roughly how many calories a day keep your weight steady at each activity level.</p></div>
@@ -538,7 +543,7 @@ function calcRender(){
    <table class="ref">${M.map(([n,g,k,c])=>`<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c};margin-inline-end:8px"></span>${n}</td><td>${g==null?'—':f(g,0)+' g'}${tot&&g>0?' · '+f(g*k/tot*100,0)+'%':''}</td></tr>`).join('')}</table>`})()}
   <p class="note">Based on the activity level you picked. Change any formula on the Settings page.</p></div>`;
 }
-$('view-calculators').addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('c-')){calcRender();if($('f-g1').firstChild)renderSettings()}});
+$('view-calculators').addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('c-')){calcRender();if(e.target.id==='c-sex'){$('f-sex').textContent=sex()==='f'?'female':'male';buildSettings()}else if($('f-g1').firstChild)renderSettings()}});
 const HASH='19aab7f4503a692ebe10cc414cfa69e92cec950e42d414aab441c06f372cdf00';
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 async function start(){document.body.classList.remove('locked');$('f-date').value=today();
