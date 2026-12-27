@@ -240,8 +240,8 @@ const FORMULAS=[
  ['others','Others %','1-water/100-fat',1],['fatMass','Fat mass (kg)','fat*weight',1],['ffm','Fat-free mass (kg)','weight-fatMass',1],
  ['waterMass','Water mass (kg)','water/100*weight',1],['solids','Other solids (kg)','weight-fatMass-waterMass',1],
  ['maxW','Max weight (kg)','maxBmi*(height/100)^2',2],['tBmi','Target BMI','target/(height/100)^2',2],['tLoss','Target weight loss (kg)','weight-target',2],
- ['healthy','Healthy loss / week (kg)','0.01*weight',2],['tFatMass','Target fat mass (kg)','tFat/100*target',2],['tWater','Target water %','75*(target-tFatMass)/target',2],['tOthers','Target others %','1-tWater/100-tFat/100',2],
- ['tFfm','Target fat-free mass (kg)','target-tFatMass',2],['tWaterMass','Target water mass (kg)','tWater/100*target',2],['tSolids','Target other solids (kg)','target-tFatMass-tWaterMass',2],
+ ['healthy','Healthy loss / week (kg)','0.01*weight',2],['tFatMass','Target fat mass (kg)','tFat/100*target',2],
+ ['tFfm','Target fat-free mass (kg)','target-tFatMass',2],['tWaterMass','Target water mass (kg)','0.75*(target-tFatMass)',2],['tOthers','Target others %','1-tWaterMass/target-tFat/100',2],['tSolids','Target other solids (kg)','target-tFatMass-tWaterMass',2],
  ['fatLoss','Fat mass change (kg)','tFatMass-fatMass',2],['waterGain','Water mass change (kg)','tWaterMass-waterMass',2],['solidsChange','Other solids change (kg)','tSolids-solids',2],
  ['calWeek','Calories / week','calWd*5+calWe*2',3],['defWeek','Intake deficit / week','calWeek-intake*7',3],['calFatKg','Calories / fat kg','9000*fatShare',3],
  ['months','Required months','ceil(tLoss/(healthy*4))',3],['lossWeek','Weight loss / week (kg)','tLoss/(months*4)',3],['tDef','Target deficit / week','calFatKg*lossWeek',3],
@@ -274,8 +274,10 @@ function compile(src){
 let F={},savedF={};
 const fx=k=>F[k]||FDEF[k];
 function evalF(k,env){try{const v=compile(fx(k))(env);return isFinite(v)?v:null}catch(e){return null}}
+function startNB(){const E=S.entries.slice().sort((a,b)=>a.d<b.d?-1:1);let n=null,b=null;for(const e of E){if(n==null&&e.n!=null)n=e.n;if(b==null&&e.b!=null)b=e.b}return {n,b}}
+function profEnv(){const p=S.profile,env={};INPUT_VARS.forEach(k=>env[k]=+p[k]);const nb=startNB();if(nb.n!=null)env.neck=nb.n;if(nb.b!=null)env.belly=nb.b;return env}
 function calc(){
- const p=S.profile,C={};const env={};INPUT_VARS.forEach(k=>env[k]=+p[k]);
+ const p=S.profile,C={};const env=profEnv();
  for(const [k] of FORMULAS){const v=evalF(k,env);C[k]=v;env[k]=v??NaN}
  const s=parseD(p.start);C.end=C.months!=null?new Date(s.getFullYear(),s.getMonth()+C.months,s.getDate()):null;
  return C;
@@ -287,11 +289,11 @@ const SPEC={
  'p-info':[IN('age','Age (years)','n',1),IN('height','Height (cm)','n',.5),IN('weight','Weight (kg)','n',.1),OUT('BMI',C=>f(C.bmi,1)),
   IN('lifestyle','Lifestyle','s',['Desk job','Lightly active','Active','Very active']),IN('exercise','Exercise','s',['No training','1–2 days/week','3–4 days/week','5+ days/week']),
   IN('sleep','Sleep','s',['Under 6 hours/night','6-7 hours/night','7-8 hours/night','8+ hours/night']),
-  OUT('Step size (cm)',C=>f(C.step,0)),IN('pace','Pace (km/h)','n',.5),IN('neck','Neck (cm)','n',.5),IN('belly','Belly waist (cm)','n',.5),IN('water','Water %','n',1),
+  OUT('Step size (cm)',C=>f(C.step,0)),IN('pace','Pace (km/h)','n',.5),IN('water','Water %','n',1),
   OUT('Fat %',C=>pct(C.fat)),OUT('Others %',C=>pct(C.others)),OUT('Fat mass (kg)',C=>f(C.fatMass,1)),OUT('Fat-free mass (kg)',C=>f(C.ffm,1)),OUT('Water mass (kg)',C=>f(C.waterMass,1)),OUT('Other solids (kg)',C=>f(C.solids,1))],
  'p-goals':[OUT('Max healthy BMI',()=>f(S.profile.maxBmi,1)),OUT('Max weight (kg)',C=>f(C.maxW,1)),IN('target','Target weight (kg)','n',.1),OUT('Target BMI',C=>f(C.tBmi,1)),
   OUT('Target weight loss (kg)',C=>f(C.tLoss,1)),OUT('Healthy loss / week (kg)',C=>f(C.healthy,2)),OUT('Fat mass change (kg)',C=>f(C.fatLoss,1)),OUT('Water mass change (kg)',C=>f(C.waterGain,1)),OUT('Other solids change (kg)',C=>f(C.solidsChange,1)),
-  IN('tFat','Target fat %','n',1),OUT('Target water %',C=>C.tWater==null?'':f(C.tWater,1)+'%'),
+  IN('tFat','Target fat %','n',1),
   OUT('Target others %',C=>pct(C.tOthers)),OUT('Target fat mass (kg)',C=>f(C.tFatMass,1)),OUT('Target fat-free mass (kg)',C=>f(C.tFfm,1)),OUT('Target water mass (kg)',C=>f(C.tWaterMass,1)),OUT('Target other solids (kg)',C=>f(C.tSolids,1))],
  'p-time':[IN('calWd','Calories / weekday','n',50),IN('calWe','Calories / weekend day','n',50),OUT('Calories / week',C=>f(C.calWeek,0)),IN('intake','Intake calories / day','n',50),
   OUT('Intake deficit / week',C=>f(C.defWeek,0)),IN('fatShare','Fat share of weight loss','n',.05),OUT('Calories / fat kg',C=>f(C.calFatKg,0)),OUT('Weight loss / week (kg)',C=>f(C.lossWeek,2)),
@@ -446,12 +448,12 @@ $('p-save').onclick=async()=>{
 $('p-cancel').onclick=()=>{S.profile=clone(savedProfile);buildProfile();renderAll();saveUi();$('p-msg').textContent='Changes discarded.'};
 const fDirty=()=>JSON.stringify(F)!==JSON.stringify(savedF);
 function buildSettings(){
- $('f-vars').innerHTML='<span class="mute" style="font-size:13px;width:100%">Inputs you can use:</span>'+INPUT_VARS.map(v=>`<code>${v}</code>`).join('');
+ $('f-vars').innerHTML='<span class="mute" style="font-size:13px;width:100%">Inputs you can use (on this page, neck and belly come from your first Tracking entry, matching your starting weight):</span>'+INPUT_VARS.map(v=>`<code>${v}</code>`).join('');
  for(const g of [1,2,3])$('f-g'+g).innerHTML=FORMULAS.filter(x=>x[3]===g).map(([k,l])=>`<div class="frow"><div class="fhead"><b>${esc(l)} <small>(${k})</small></b><output id="fo-${k}"></output></div><input id="fi-${k}" data-f="${k}" value="${esc(fx(k))}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(l)} formula"><div class="fhead"><span class="err" id="fe-${k}"></span><button type="button" data-reset="${k}"${F[k]?'':' hidden'}>Use default</button></div></div>`).join('');
  renderSettings();
 }
 function renderSettings(){
- const p=S.profile,env={};INPUT_VARS.forEach(k=>env[k]=+p[k]);let bad=0;
+ const env=profEnv();let bad=0;
  for(const [k] of FORMULAS){let v=null,err='';try{v=compile(fx(k))(env);if(!isFinite(v)){err='Result is not a number';v=null}}catch(e){err=e.message;bad++}
   env[k]=v??NaN;const o=$('fo-'+k);if(!o)continue;o.textContent=v==null?'—':(Math.abs(v)<1&&v!==0?f(v,4):f(v,2));$('fe-'+k).textContent=err;
   const r=document.querySelector(`[data-reset="${k}"]`);if(r)r.hidden=!F[k]}
