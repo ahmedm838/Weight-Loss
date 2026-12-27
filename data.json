@@ -26,7 +26,8 @@
  "formulas": {
   "healthy": "0.6",
   "cProt": "0.35*cCal/4",
-  "tWaterMass": "0.74*(target-tFatMass)"
+  "tWaterMass": "(0.65)*target",
+  "tWaterPct": "(0.65*target)/target"
  },
  "entries": [
   {
