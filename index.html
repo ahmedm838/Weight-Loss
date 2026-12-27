@@ -168,6 +168,7 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
       <label>Age years<input type="number" id="c-a" step="1" inputmode="numeric"></label>
       <label>Neck cm<input type="number" id="c-n" step="0.5" inputmode="decimal"></label>
       <label>Belly (at belly button) cm<input type="number" id="c-b" step="0.5" inputmode="decimal"></label>
+      <label>Activity level<select id="c-act"><option value="1.2">Sedentary</option><option value="1.375" selected>Light (1–3 days/week)</option><option value="1.55">Moderate (3–5 days/week)</option><option value="1.725">Active (6–7 days/week)</option><option value="1.9">Very active</option></select></label>
     </div>
     <p class="note" style="margin-bottom:0">Starts with your latest values; change any box to try other numbers. Nothing here is saved. Formulas and ranges are for men.</p>
   </div>
@@ -184,6 +185,7 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
     <div class="card"><h3>Body composition</h3><div id="f-g1"></div></div>
     <div class="card"><h3>Goals &amp; targets</h3><div id="f-g2"></div></div>
     <div class="card"><h3>Timeline</h3><div id="f-g3"></div></div>
+    <div class="card"><h3>Calculators page</h3><p class="mute" style="margin:0 0 4px;font-size:13px">Uses the values typed on Calculators: weight, height, age, neck, belly, activity (1.2–1.9), plus bmi and fat.</p><div id="f-g4"></div></div>
   </div>
   <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px"><button class="pri" type="button" id="f-save" disabled>Save formulas</button><button type="button" id="f-cancel" hidden>Discard changes</button></div>
   <p class="note" id="f-msg"></p>
@@ -248,7 +250,17 @@ const FORMULAS=[
  ['walkDef','Walking deficit / week','tDef-defWeek',3],['steps','Required steps / week','walkDef/0.05',3],['stepsDay','Steps / day','steps/walkDays',3],
  ['dist','Distance / walk (km)','stepsDay*step/100/1000',3],['dur','Duration / walk (min)','dist/pace*60',3]
 ];
-const FDEF=Object.fromEntries(FORMULAS.map(x=>[x[0],x[2]]));
+const CFORMULAS=[
+ ['cBmr','BMR (kcal/day)','10*weight+6.25*height-5*age+5',4],['cTdee','Calories to keep weight (kcal/day)','cBmr*activity',4],
+ ['cStep','Step size (cm)','0.415*height',4],['c10kKm','10k steps distance (km)','10000*cStep/100000',4],['c10kCal','10k steps calories (kcal)','0.5*weight*c10kKm',4],
+ ['cCal','Daily calories to lose weight (kcal)','cTdee-500',4],['cProt','Protein (g/day)','2*weight',4],['cFat','Fats (g/day)','0.25*cCal/9',4],['cCarb','Carbs (g/day)','(cCal-cProt*4-cFat*9)/4',4]
+];
+const FDEF=Object.fromEntries(FORMULAS.concat(CFORMULAS).map(x=>[x[0],x[2]]));
+const CALC_VARS=['weight','height','age','neck','belly','activity'];
+function calcEnv(){const w=num($('c-w').value),h=num($('c-h').value),a=num($('c-a').value),n=num($('c-n').value),b=num($('c-b').value);
+ const env={...Object.fromEntries(INPUT_VARS.map(k=>[k,+S.profile[k]])),weight:w??NaN,height:h??NaN,age:a??NaN,neck:n??NaN,belly:b??NaN,activity:+$('c-act').value};
+ env.bmi=w&&h?evalF('bmi',env)??NaN:NaN;env.fat=n&&b&&h&&b>n?evalF('fat',env)??NaN:NaN;return env}
+function calcVals(env){const V={};for(const [k] of CFORMULAS){const v=evalF(k,env);V[k]=v;env[k]=v??NaN}return V}
 const INPUT_VARS=['age','height','weight','pace','neck','belly','water','maxBmi','target','tFat','calWd','calWe','intake','fatShare','walkDays'];
 const FN={log10:Math.log10,ln:Math.log,sqrt:Math.sqrt,abs:Math.abs,floor:Math.floor,ceil:Math.ceil,round:Math.round,min:Math.min,max:Math.max};
 const fCache={};
@@ -449,7 +461,7 @@ $('p-cancel').onclick=()=>{S.profile=clone(savedProfile);buildProfile();renderAl
 const fDirty=()=>JSON.stringify(F)!==JSON.stringify(savedF);
 function buildSettings(){
  $('f-vars').innerHTML='<span class="mute" style="font-size:13px;width:100%">Inputs you can use (on this page, neck and belly come from your first Tracking entry, matching your starting weight):</span>'+INPUT_VARS.map(v=>`<code>${v}</code>`).join('');
- for(const g of [1,2,3])$('f-g'+g).innerHTML=FORMULAS.filter(x=>x[3]===g).map(([k,l])=>`<div class="frow"><div class="fhead"><b>${esc(l)} <small>(${k})</small></b><output id="fo-${k}"></output></div><input id="fi-${k}" data-f="${k}" value="${esc(fx(k))}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(l)} formula"><div class="fhead"><span class="err" id="fe-${k}"></span><button type="button" data-reset="${k}"${F[k]?'':' hidden'}>Use default</button></div></div>`).join('');
+ for(const g of [1,2,3,4])$('f-g'+g).innerHTML=FORMULAS.concat(CFORMULAS).filter(x=>x[3]===g).map(([k,l])=>`<div class="frow"><div class="fhead"><b>${esc(l)} <small>(${k})</small></b><output id="fo-${k}"></output></div><input id="fi-${k}" data-f="${k}" value="${esc(fx(k))}" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="${esc(l)} formula"><div class="fhead"><span class="err" id="fe-${k}"></span><button type="button" data-reset="${k}"${F[k]?'':' hidden'}>Use default</button></div></div>`).join('');
  renderSettings();
 }
 function renderSettings(){
@@ -457,11 +469,15 @@ function renderSettings(){
  for(const [k] of FORMULAS){let v=null,err='';try{v=compile(fx(k))(env);if(!isFinite(v)){err='Result is not a number';v=null}}catch(e){err=e.message;bad++}
   env[k]=v??NaN;const o=$('fo-'+k);if(!o)continue;o.textContent=v==null?'—':(Math.abs(v)<1&&v!==0?f(v,4):f(v,2));$('fe-'+k).textContent=err;
   const r=document.querySelector(`[data-reset="${k}"]`);if(r)r.hidden=!F[k]}
+ const ce=calcEnv();
+ for(const [k] of CFORMULAS){let v=null,err='';try{v=compile(fx(k))(ce);if(!isFinite(v)){err='Result is not a number';v=null}}catch(e){err=e.message;bad++}
+  ce[k]=v??NaN;const o=$('fo-'+k);if(!o)continue;o.textContent=v==null?'—':f(v,v>=100?0:2);$('fe-'+k).textContent=err;
+  const r=document.querySelector(`[data-reset="${k}"]`);if(r)r.hidden=!F[k]}
  $('f-save').disabled=!fDirty()||bad>0;$('f-cancel').hidden=!fDirty();
  if(bad)$('f-msg').textContent='Fix the formulas marked in red before saving.';else if($('f-msg').textContent.startsWith('Fix'))$('f-msg').textContent='';
 }
-$('view-settings').addEventListener('input',e=>{const k=e.target.dataset.f;if(!k)return;const v=e.target.value.trim();if(!v||v===FDEF[k])delete F[k];else F[k]=v;renderSettings();renderAll()});
-$('view-settings').addEventListener('click',e=>{const k=e.target.dataset&&e.target.dataset.reset;if(!k)return;delete F[k];$('fi-'+k).value=FDEF[k];renderSettings();renderAll()});
+$('view-settings').addEventListener('input',e=>{const k=e.target.dataset.f;if(!k)return;const v=e.target.value.trim();if(!v||v===FDEF[k])delete F[k];else F[k]=v;renderSettings();renderAll();calcRender()});
+$('view-settings').addEventListener('click',e=>{const k=e.target.dataset&&e.target.dataset.reset;if(!k)return;delete F[k];$('fi-'+k).value=FDEF[k];renderSettings();renderAll();calcRender()});
 $('f-save').onclick=async()=>{
  if(!fDirty())return;
  if(!token){$('f-msg').textContent='Connect to GitHub on the Tracking tab first, then press Save.';return}
@@ -470,7 +486,7 @@ $('f-save').onclick=async()=>{
  const ok=/Saved/.test($('msg').textContent);if(!ok){savedF=prev}
  renderSettings();$('f-msg').textContent=ok?'Saved to GitHub.':$('msg').textContent;
 };
-$('f-cancel').onclick=()=>{F={...savedF};buildSettings();renderAll();$('f-msg').textContent='Changes discarded.'};
+$('f-cancel').onclick=()=>{F={...savedF};buildSettings();renderAll();calcRender();$('f-msg').textContent='Changes discarded.'};
 const BANDS={
  bmi:{step:.1,max:45,min:15,bands:[[18.5,'Underweight','#8ecae6'],[25,'Normal','#9fe0b4'],[30,'Overweight','#ffd166'],[35,'Obese class I','#f4a261'],[40,'Obese class II','#e76f51'],[99,'Obese class III','#c1121f']]},
  fat:{step:1,min:2,max:35,bands:[[6,'Essential fat','#8ecae6'],[14,'Athletes','#9fe0b4'],[18,'Fitness','#b5e48c'],[25,'Average','#ffd166'],[99,'Obese','#e76f51']]},
@@ -494,7 +510,7 @@ function calcRender(){
  const w=num($('c-w').value),h=num($('c-h').value),a=num($('c-a').value),n=num($('c-n').value),b=num($('c-b').value);
  const env={...Object.fromEntries(INPUT_VARS.map(k=>[k,+S.profile[k]])),weight:w??NaN,height:h??NaN,age:a??NaN,neck:n??NaN,belly:b??NaN};
  const bmi=w&&h?evalF('bmi',env):null,fat=n&&b&&h&&b>n?evalF('fat',env):null,whtr=b&&h?b/h:null;
- const bmr=w&&h&&a?10*w+6.25*h-5*a+5:null;
+ const V=calcVals(calcEnv()),bmr=V.cBmr,act=+$('c-act').value;
  const one=(v,d)=>v==null?'—':f(v,d);
  const sB=scale('bmi',bmi,v=>f(v,1)),sF=scale('fat',fat==null?null:fat*100,v=>f(v,0)+'%'),sW=scale('whtr',whtr,v=>f(v,2));
  const lo=h?18.5*(h/100)**2:null,hi=h?24.9*(h/100)**2:null;
@@ -505,17 +521,29 @@ function calcRender(){
  <div class="card"><h3>Body fat %</h3><div class="big">${fat==null?'—':pct(fat)}</div><div class="cat">${esc(sF.cat||'Enter height, neck and belly')}</div>${sF.html}
   <p class="note">${fat!=null&&w?'Fat mass '+f(fat*w,1)+' kg · lean mass '+f(w-fat*w,1)+' kg. ':''}US Navy method; ranges from the American Council on Exercise.</p></div>
  <div class="card"><h3>BMR (calories at rest)</h3><div class="big">${bmr==null?'—':f(bmr,0)}</div><div class="cat">kcal per day</div>
-  <table class="ref">${ACT.map(([l,x])=>`<tr><td>${l}</td><td>${bmr==null?'—':f(bmr*x,0)+' kcal'}</td></tr>`).join('')}</table>
+  <table class="ref">${ACT.map(([l,x])=>`<tr class="${x===act?'on':''}"><td>${l}</td><td>${bmr==null?'—':f(bmr*x,0)+' kcal'}</td></tr>`).join('')}</table>
   <p class="note">Mifflin-St Jeor formula. The table shows roughly how many calories a day keep your weight steady at each activity level.</p></div>
  <div class="card"><h3>Waist-to-height ratio</h3><div class="big">${one(whtr,2)}</div><div class="cat">${esc(sW.cat||'Enter height and belly')}</div>${sW.html}
-  <p class="note">Keeping your waist under half your height${h?' (under '+f(h/2,0)+' cm)':''} is linked to lower health risk.</p></div>`;
+  <p class="note">Keeping your waist under half your height${h?' (under '+f(h/2,0)+' cm)':''} is linked to lower health risk.</p></div>
+ <div class="card"><h3>Steps &amp; daily nutrition</h3>
+  <table class="ref">
+   <tr><td>Step size</td><td>${one(V.cStep,1)} cm</td></tr>
+   <tr><td>10,000 steps distance</td><td>${one(V.c10kKm,2)} km</td></tr>
+   <tr><td>10,000 steps burn</td><td>${one(V.c10kCal,0)} kcal</td></tr>
+   <tr><td>Calories to keep weight</td><td>${one(V.cTdee,0)} kcal</td></tr>
+   <tr class="on"><td>Daily calories to lose weight</td><td>${one(V.cCal,0)} kcal</td></tr>
+  </table>
+  ${(()=>{const M=[['Protein',V.cProt,4,'#ff8fa3'],['Carbs',V.cCarb,4,'#ffd166'],['Fats',V.cFat,9,'#8f7aa8']],tot=M.reduce((a,[,g,k])=>a+(g>0?g*k:0),0);
+   return `<div class="scale" style="margin-top:16px">${M.map(([,g,k,c])=>`<i style="width:${tot&&g>0?g*k/tot*100:0}%;background:${c}"></i>`).join('')}</div>
+   <table class="ref">${M.map(([n,g,k,c])=>`<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c};margin-inline-end:8px"></span>${n}</td><td>${g==null?'—':f(g,0)+' g'}${tot&&g>0?' · '+f(g*k/tot*100,0)+'%':''}</td></tr>`).join('')}</table>`})()}
+  <p class="note">Based on the activity level you picked. Change any formula on the Settings page.</p></div>`;
 }
-$('view-calculators').addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('c-'))calcRender()});
+$('view-calculators').addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('c-')){calcRender();if($('f-g1').firstChild)renderSettings()}});
 const HASH='19aab7f4503a692ebe10cc414cfa69e92cec950e42d414aab441c06f372cdf00';
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 async function start(){document.body.classList.remove('locked');$('f-date').value=today();
  try{await loadRemote()}catch(e){status('Could not load data from GitHub ('+e.message+'). Showing defaults.')}
- buildProfile();renderAll();buildSettings();calcInit();ghUi();route()}
+ buildProfile();renderAll();calcInit();buildSettings();ghUi();route()}
 $('unlock').addEventListener('submit',async e=>{
  e.preventDefault();
  if(await sha($('pin').value)===HASH){ss('wlp-ok','1');$('pin').value='';start();active()}
