@@ -157,6 +157,7 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
 .ref{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}
 .ref td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:start}
 .ref td:last-child{text-align:end;font-variant-numeric:tabular-nums}
+.ref td+td{text-align:end;font-variant-numeric:tabular-nums}
 .ref tr.on td{color:var(--rose);font-weight:600}
 </style>
 <section class="wrap" id="view-calculators" hidden>
@@ -532,18 +533,24 @@ function calcRender(){
   <p class="note">Mifflin-St Jeor formula. The table shows roughly how many calories a day keep your weight steady at each activity level.</p></div>
  <div class="card"><h3>Waist-to-height ratio</h3><div class="big">${one(whtr,2)}</div><div class="cat">${esc(sW.cat||'Enter height and belly')}</div>${sW.html}
   <p class="note">Keeping your waist under half your height${h?' (under '+f(h/2,0)+' cm)':''} is linked to lower health risk.</p></div>
- <div class="card"><h3>Steps &amp; daily nutrition</h3>
+ <div class="card"><h3>Steps</h3>
   <table class="ref">
    <tr><td>Step size</td><td>${one(V.cStep,1)} cm</td></tr>
    <tr><td>10,000 steps distance</td><td>${one(V.c10kKm,2)} km</td></tr>
    <tr><td>10,000 steps burn</td><td>${one(V.c10kCal,0)} kcal</td></tr>
+  </table>
+  <p class="note">Change any formula on the Settings page.</p></div>
+ <div class="card"><h3>Daily nutrition</h3>
+  <table class="ref">
    <tr><td>Calories to keep weight</td><td>${one(V.cTdee,0)} kcal</td></tr>
    <tr class="on"><td>Daily calories to lose weight</td><td>${one(V.cCal,0)} kcal</td></tr>
   </table>
   ${(()=>{const M=[['Protein',V.cProt,4,'#ff8fa3'],['Carbs',V.cCarb,4,'#ffd166'],['Fats',V.cFat,9,'#8f7aa8']],tot=M.reduce((a,[,g,k])=>a+(g>0?g*k:0),0);
    return `<div class="scale" style="margin-top:16px">${M.map(([,g,k,c])=>`<i style="width:${tot&&g>0?g*k/tot*100:0}%;background:${c}"></i>`).join('')}</div>
-   <table class="ref">${M.map(([n,g,k,c])=>`<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c};margin-inline-end:8px"></span>${n}</td><td>${g==null?'—':f(g,0)+' g'}${tot&&g>0?' · '+f(g*k/tot*100,0)+'%':''}</td></tr>`).join('')}</table>`})()}
-  <p class="note">Based on the activity level you picked. Change any formula on the Settings page.</p></div>`;
+   <table class="ref"><tr><td class="mute">Macro</td><td class="mute">Grams</td><td class="mute">Calories</td><td class="mute">Share</td></tr>
+   ${M.map(([n,g,k,c])=>`<tr><td><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:${c};margin-inline-end:8px"></span>${n}</td><td>${g==null?'—':f(g,0)+' g'}</td><td>${g==null?'—':f(g*k,0)+' kcal'}</td><td>${tot&&g>0?f(g*k/tot*100,0)+'%':'—'}</td></tr>`).join('')}
+   <tr><td><b>Total</b></td><td></td><td><b>${tot?f(tot,0)+' kcal':'—'}</b></td><td></td></tr></table>`})()}
+  <p class="note">Protein and carbs have 4 kcal per gram, fats 9. Based on the activity level you picked; change any formula on the Settings page.</p></div>`;
 }
 $('view-calculators').addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('c-')){calcRender();if(e.target.id==='c-sex'){$('f-sex').textContent=sex()==='f'?'female':'male';buildSettings()}else if($('f-g1').firstChild)renderSettings()}});
 const HASH='19aab7f4503a692ebe10cc414cfa69e92cec950e42d414aab441c06f372cdf00';
