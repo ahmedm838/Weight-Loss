@@ -261,7 +261,7 @@ const CFORMULAS=[
  ['cBmrM','BMR (male, kcal/day)','10*weight+6.25*height-5*age+5',4,'m','cBmr'],['cBmrF','BMR (female, kcal/day)','10*weight+6.25*height-5*age-161',4,'f','cBmr'],
  ['cTdee','Calories to keep weight (kcal/day)','cBmr*activity',4],
  ['cStepM','Step size (male, cm)','0.415*height',4,'m','cStep'],['cStepF','Step size (female, cm)','0.413*height',4,'f','cStep'],
- ['c10kKm','10k steps distance (km)','10000*cStep/100000',4],['c10kCal','10k steps calories (kcal)','0.5*weight*c10kKm',4],
+ ['c10kKm','10k steps distance (km)','10000*cStep/100000',4],['c10kCal','10k steps calories (kcal)','0.5*weight*c10kKm',4],['c10kMin','10k steps duration (min)','c10kKm/5*60',4],
  ['cCal','Daily calories to lose weight (kcal)','cTdee-500',4],['cProt','Protein (g/day)','2*weight',4],['cFat','Fats (g/day)','0.25*cCal/9',4],['cCarb','Carbs (g/day)','(cCal-cProt*4-cFat*9)/4',4]
 ];
 const FDEF=Object.fromEntries(FORMULAS.concat(CFORMULAS).map(x=>[x[0],x[2]]));
@@ -538,8 +538,9 @@ function calcRender(){
    <tr><td>Step size</td><td>${one(V.cStep,1)} cm</td></tr>
    <tr><td>10,000 steps distance</td><td>${one(V.c10kKm,2)} km</td></tr>
    <tr><td>10,000 steps burn</td><td>${one(V.c10kCal,0)} kcal</td></tr>
+   <tr><td>10,000 steps duration</td><td>${V.c10kMin==null?'—':(V.c10kMin>=60?Math.floor(V.c10kMin/60)+' h '+Math.round(V.c10kMin%60)+' min':Math.round(V.c10kMin)+' min')}</td></tr>
   </table>
-  <p class="note">Change any formula on the Settings page.</p></div>
+  <p class="note">Duration assumes a normal walking pace of 5 km/h. Change any formula on the Settings page.</p></div>
  <div class="card"><h3>Daily nutrition</h3>
   <table class="ref">
    <tr><td>Calories to keep weight</td><td>${one(V.cTdee,0)} kcal</td></tr>
