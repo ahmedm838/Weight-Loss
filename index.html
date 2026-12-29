@@ -182,12 +182,12 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
 
 <style>
 .qt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px;table-layout:fixed}
-.qt th:nth-child(2),.qt th:nth-child(3),.qt th:nth-child(4){width:5.2em}
-.qt th:nth-child(5){width:34%}
-.qt td:nth-child(5){white-space:normal;text-align:start;font-size:14px;color:var(--mute)}
-.qt th:nth-child(5){text-align:start}
-@media(max-width:700px){.qt{table-layout:auto}.qt thead{display:none}.qt tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px;padding:12px 0;border-bottom:1px solid var(--line)}.qt td{border:0!important;padding:0!important;text-align:start!important;white-space:normal!important}.qt td:first-child,.qt td:nth-child(5){grid-column:1/-1}.qt td:not(:first-child)::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute)}.qt td:nth-child(5){margin-top:6px}}
-.qt td:nth-child(2),.qt td:nth-child(3),.qt td:nth-child(4){white-space:nowrap}
+.qt th:nth-child(2),.qt th:nth-child(3){width:5.2em}
+.qt th:nth-child(4){width:40%}
+.qt td:nth-child(4){white-space:normal;text-align:start;font-size:14px;color:var(--mute)}
+.qt th:nth-child(4){text-align:start}
+@media(max-width:700px){.qt{table-layout:auto}.qt thead{display:none}.qt tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;padding:12px 0;border-bottom:1px solid var(--line)}.qt td{border:0!important;padding:0!important;text-align:start!important;white-space:normal!important}.qt td:first-child,.qt td:nth-child(4){grid-column:1/-1}.qt td:not(:first-child)::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute)}.qt td:nth-child(4){margin-top:6px}}
+.qt td:nth-child(2),.qt td:nth-child(3){white-space:nowrap}
 .qt td:first-child{white-space:normal}
 .qt th,.qt td{padding:10px 4px;border-bottom:1px solid var(--line);text-align:end;vertical-align:top}
 .qt th{font-weight:500;color:var(--mute);font-size:13px;white-space:normal}
@@ -200,8 +200,8 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
 <section class="wrap" id="view-references" hidden>
   <div class="card">
     <h3>Top 10 protein-rich foods</h3>
-    <p class="mute" style="margin:0 0 6px;font-size:14px">Grams of protein in 100 g of each food. Meat, chicken and fish are weighed <b>cooked</b>; eggs and peanuts <b>raw</b>; tuna, cottage cheese and yogurt as they come. Remarks say what 100 g looks like and the raw equivalent.</p>
-    <table class="qt"><thead><tr><th>Food</th><th>Protein per 100 g</th><th>Protein %</th><th>kcal per 100 g</th><th>Remarks</th></tr></thead><tbody id="q-rows"></tbody></table>
+    <p class="mute" style="margin:0 0 6px;font-size:14px">Grams of protein in 100 g of each food. Meat, chicken and fish are weighed <b>cooked</b>; eggs and peanuts <b>raw</b>; tuna, cottage cheese and yogurt as they come. Remarks say what 100 g looks like and the raw equivalent. Cooking doesn't add protein: meat loses water, so the same protein sits in less weight.</p>
+    <table class="qt"><thead><tr><th>Food</th><th>Protein per 100 g</th><th>kcal per 100 g</th><th>Remarks</th></tr></thead><tbody id="q-rows"></tbody></table>
     <p class="note">Approximate values from USDA food data; brands and cooking methods vary a little.</p>
   </div>
 </section>
@@ -598,7 +598,7 @@ const FOODS=[
  ['Cottage cheese, low-fat',11,72,'Ready to eat. 100 g ≈ 7 tablespoons, a little under half a cup.'],
  ['Greek yogurt, plain, nonfat',10,59,'Ready to eat. 100 g ≈ 6–7 tablespoons, a little under half a cup.']
 ];
-$('q-rows').innerHTML=FOODS.map(([n,p,k,rm])=>`<tr><td>${esc(n)}<div class="pbar"><i style="width:${p/31*100}%"></i></div></td><td data-l="Protein / 100 g"><b>${p} g</b></td><td data-l="Protein %">${p}%</td><td data-l="kcal / 100 g">${k}</td><td data-l="Remarks">${esc(rm)}</td></tr>`).join('');
+$('q-rows').innerHTML=FOODS.map(([n,p,k,rm])=>`<tr><td>${esc(n)}<div class="pbar"><i style="width:${p/31*100}%"></i></div></td><td data-l="Protein / 100 g"><b>${p} g</b></td><td data-l="kcal / 100 g">${k}</td><td data-l="Remarks">${esc(rm)}</td></tr>`).join('');
 const HASH='19aab7f4503a692ebe10cc414cfa69e92cec950e42d414aab441c06f372cdf00';
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 async function start(){document.body.classList.remove('locked');$('f-date').value=today();
