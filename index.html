@@ -54,7 +54,7 @@ nav a[aria-current=page]{background:var(--rose);color:#1a0f1f;font-weight:600}
 <header class="wrap">
   <div class="top">
     <h1>Weight loss plan</h1>
-    <nav aria-label="Views"><a href="#profile" id="tab-profile">Profile &amp; goals</a><a href="#tracking" id="tab-tracking">Tracking</a><a href="#calculators" id="tab-calculators">Calculators</a><a href="#settings" id="tab-settings">Settings</a></nav>
+    <nav aria-label="Views"><a href="#profile" id="tab-profile">Profile &amp; goals</a><a href="#tracking" id="tab-tracking">Tracking</a><a href="#calculators" id="tab-calculators">Calculators</a><a href="#references" id="tab-references">Quick references</a><a href="#settings" id="tab-settings">Settings</a></nav>
   </div>
   <div class="hero" id="hero"></div>
   <div class="chart" id="chart-box">
@@ -178,6 +178,28 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
     <p class="note" style="margin-bottom:0">Starts with your latest values; change any box to try other numbers. Nothing here is saved. Women also need a hip measurement for body fat.</p>
   </div>
   <div class="cols" id="c-out"></div>
+</section>
+
+<style>
+.qt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px;table-layout:fixed}
+.qt th:not(:first-child){width:4.6em}
+.qt td:not(:first-child){white-space:nowrap}
+.qt td:first-child{white-space:normal}
+.qt th,.qt td{padding:10px 4px;border-bottom:1px solid var(--line);text-align:end;vertical-align:top}
+.qt th{font-weight:500;color:var(--mute);font-size:13px;white-space:normal}
+.qt th:first-child,.qt td:first-child{text-align:start}
+.qt td:first-child small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+.qt .pbar{height:6px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}
+.qt .pbar i{display:block;height:100%;background:var(--rose)}
+.qt td b{color:var(--rose)}
+</style>
+<section class="wrap" id="view-references" hidden>
+  <div class="card">
+    <h3>Top 10 protein-rich foods</h3>
+    <p class="mute" style="margin:0 0 6px;font-size:14px">Grams of protein in 100 g of each food, cooked or ready to eat, plus how much protein you get per 100 calories, which matters most when cutting calories.</p>
+    <table class="qt"><thead><tr><th>Food</th><th>Protein per 100 g</th><th>kcal per 100 g</th></tr></thead><tbody id="q-rows"></tbody></table>
+    <p class="note">Approximate values from USDA food data; brands and cooking methods vary a little.</p>
+  </div>
 </section>
 
 <section class="wrap" id="view-settings" hidden>
@@ -443,8 +465,8 @@ function renderAll(){const C=renderProfile(),{last}=renderTracking();renderHero(
 function msg(t){$('msg').textContent=t}
 
 function route(){
- const h=location.hash.slice(1),v=['tracking','calculators','settings'].includes(h)?h:'profile';
- for(const n of ['profile','tracking','calculators','settings']){$('view-'+n).hidden=v!==n;const t=$('tab-'+n);if(v===n)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current')}
+ const h=location.hash.slice(1),v=['tracking','calculators','references','settings'].includes(h)?h:'profile';
+ for(const n of ['profile','tracking','calculators','references','settings']){$('view-'+n).hidden=v!==n;const t=$('tab-'+n);if(v===n)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current')}
  $('chart-box').hidden=v!=='profile';if(v==='profile')drawChart(rowsCalc());
 }
 addEventListener('hashchange',route);
@@ -560,6 +582,19 @@ function calcRender(){
   <p class="note">Protein and carbs have 4 kcal per gram, fats 9. Based on the activity level you picked; change any formula on the Settings page.</p></div>`;
 }
 $('view-calculators').addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('c-')){calcRender();if(e.target.id==='c-sex'){$('f-sex').textContent=sex()==='f'?'female':'male';buildSettings()}else if($('f-g1').firstChild)renderSettings()}});
+const FOODS=[
+ ['Chicken breast, skinless, cooked',31,165,'150 g breast',150],
+ ['Turkey breast, roasted',29,147,'100 g',100],
+ ['Tuna, canned in water, drained',26,116,'1 can (120 g)',120],
+ ['Lean beef, 90% lean, cooked',26,217,'150 g',150],
+ ['Peanuts',26,567,'Handful (30 g)',30],
+ ['Shrimp, cooked',24,99,'100 g',100],
+ ['Salmon, cooked',22,206,'150 g fillet',150],
+ ['Eggs, whole',13,143,'2 large eggs (100 g)',100],
+ ['Cottage cheese, low-fat',11,72,'1 cup (225 g)',225],
+ ['Greek yogurt, plain, nonfat',10,59,'1 cup (245 g)',245]
+];
+$('q-rows').innerHTML=FOODS.map(([n,p,k,sv,g])=>`<tr><td>${esc(n)}<small>${esc(sv)}: ${f(p*g/100,0)} g protein · ${f(p/k*100,1)} g per 100 kcal</small><div class="pbar"><i style="width:${p/31*100}%"></i></div></td><td><b>${p} g</b></td><td>${k}</td></tr>`).join('');
 const HASH='19aab7f4503a692ebe10cc414cfa69e92cec950e42d414aab441c06f372cdf00';
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 async function start(){document.body.classList.remove('locked');$('f-date').value=today();
