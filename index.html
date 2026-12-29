@@ -192,7 +192,7 @@ td button{min-height:36px;padding:0 10px;font-size:14px}
     <div class="card"><h3>Timeline</h3><div id="f-g3"></div></div>
     <div class="card"><h3>Calculators page</h3><p class="mute" style="margin:0 0 4px;font-size:13px">Uses the values typed on Calculators: weight, height, age, neck, belly, hip, activity (1.2–1.9), male (1 or 0), plus bmi and fat. Shows the <span id="f-sex">male</span> formulas, matching the gender picked on Calculators.</p><div id="f-g4"></div></div>
   </div>
-  <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px"><button class="pri" type="button" id="f-save" disabled>Save formulas</button><button type="button" id="f-cancel" hidden>Discard changes</button></div>
+  <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px"><button class="pri" type="button" id="f-save" disabled>Save formulas</button><button type="button" id="f-restore">Restore defaults</button><button type="button" id="f-cancel" hidden>Discard changes</button></div>
   <p class="note" id="f-msg"></p>
 </section>
 
@@ -247,8 +247,8 @@ const FORMULAS=[
  ['fatMass','Fat mass (kg)','fat*weight',1],['ffm','Fat-free mass (kg)','weight-fatMass',1],
  ['waterMass','Water mass (kg)','water/100*weight',1],['solids','Other solids (kg)','weight-fatMass-waterMass',1],
  ['maxW','Max weight (kg)','maxBmi*(height/100)^2',2],['tBmi','Target BMI','target/(height/100)^2',2],['tLoss','Target weight loss (kg)','weight-target',2],
- ['healthy','Healthy loss / week (kg)','0.01*weight',2],['tFatMass','Target fat mass (kg)','tFat/100*target',2],
- ['tFfm','Target fat-free mass (kg)','target-tFatMass',2],['tWaterMass','Target water mass (kg)','0.75*(target-tFatMass)',2],['tWaterPct','Target water %','tWaterMass/target',2],
+ ['healthy','Healthy loss / week (kg)','0.6',2],['tFatMass','Target fat mass (kg)','tFat/100*target',2],
+ ['tFfm','Target fat-free mass (kg)','target-tFatMass',2],['tWaterMass','Target water mass (kg)','(0.65)*target',2],['tWaterPct','Target water %','(0.65*target)/target',2],
  ['fatLoss','Fat mass change (kg)','tFatMass-fatMass',2],['waterGain','Water mass change (kg)','tWaterMass-waterMass',2],['ffmChange','Fat-free mass change (kg)','tFfm-ffm',2],
  ['calWeek','Calories / week','calWd*5+calWe*2',3],['defWeek','Intake deficit / week','calWeek-intake*7',3],['fatShare','Fat percentage per kg','0.85',3],['calFatKg','Calories / fat kg','9000*fatShare',3],
  ['months','Required months','ceil(tLoss/(healthy*4))',3],['lossWeek','Weight loss / week (kg)','tLoss/(months*4)',3],['tDef','Target deficit / week','calFatKg*lossWeek',3],
@@ -262,7 +262,7 @@ const CFORMULAS=[
  ['cTdee','Calories to keep weight (kcal/day)','cBmr*activity',4],
  ['cStepM','Step size (male, cm)','0.415*height',4,'m','cStep'],['cStepF','Step size (female, cm)','0.413*height',4,'f','cStep'],
  ['c10kKm','10k steps distance (km)','10000*cStep/100000',4],['c10kCal','10k steps calories (kcal)','0.5*weight*c10kKm',4],['c10kMin','10k steps duration (min)','c10kKm/5*60',4],
- ['cCal','Daily calories to lose weight (kcal)','cTdee-500',4],['cProt','Protein (g/day)','2*weight',4],['cFat','Fats (g/day)','0.25*cCal/9',4],['cCarb','Carbs (g/day)','(cCal-cProt*4-cFat*9)/4',4]
+ ['cCal','Daily calories to lose weight (kcal)','cTdee-500',4],['cProt','Protein (g/day)','0.35*cCal/4',4],['cFat','Fats (g/day)','0.25*cCal/9',4],['cCarb','Carbs (g/day)','(cCal-cProt*4-cFat*9)/4',4]
 ];
 const FDEF=Object.fromEntries(FORMULAS.concat(CFORMULAS).map(x=>[x[0],x[2]]));
 const sex=()=>$('c-sex').value;
@@ -493,6 +493,12 @@ $('f-save').onclick=async()=>{
  await save('Update formulas');
  const ok=/Saved/.test($('msg').textContent);if(!ok){savedF=prev}
  renderSettings();$('f-msg').textContent=ok?'Saved to GitHub.':$('msg').textContent;
+};
+$('f-restore').onclick=e=>{
+ const b=e.currentTarget;
+ if(!Object.keys(F).length){$('f-msg').textContent='All formulas are already the defaults.';return}
+ if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Tap again to restore all';setTimeout(()=>{delete b.dataset.armed;b.textContent='Restore defaults'},3000);return}
+ delete b.dataset.armed;b.textContent='Restore defaults';F={};buildSettings();renderAll();calcRender();$('f-msg').textContent='Default formulas restored. Press Save formulas to keep them.';
 };
 $('f-cancel').onclick=()=>{F={...savedF};buildSettings();renderAll();calcRender();$('f-msg').textContent='Changes discarded.'};
 const BANDS={
