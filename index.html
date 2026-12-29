@@ -250,7 +250,7 @@ const FORMULAS=[
  ['healthy','Healthy loss / week (kg)','0.01*weight',2],['tFatMass','Target fat mass (kg)','tFat/100*target',2],
  ['tFfm','Target fat-free mass (kg)','target-tFatMass',2],['tWaterMass','Target water mass (kg)','0.75*(target-tFatMass)',2],['tWaterPct','Target water %','tWaterMass/target',2],
  ['fatLoss','Fat mass change (kg)','tFatMass-fatMass',2],['waterGain','Water mass change (kg)','tWaterMass-waterMass',2],['ffmChange','Fat-free mass change (kg)','tFfm-ffm',2],
- ['calWeek','Calories / week','calWd*5+calWe*2',3],['defWeek','Intake deficit / week','calWeek-intake*7',3],['calFatKg','Calories / fat kg','9000*fatShare',3],
+ ['calWeek','Calories / week','calWd*5+calWe*2',3],['defWeek','Intake deficit / week','calWeek-intake*7',3],['fatShare','Fat share of weight loss','0.85',3],['calFatKg','Calories / fat kg','9000*fatShare',3],
  ['months','Required months','ceil(tLoss/(healthy*4))',3],['lossWeek','Weight loss / week (kg)','tLoss/(months*4)',3],['tDef','Target deficit / week','calFatKg*lossWeek',3],
  ['walkDef','Walking deficit / week','tDef-defWeek',3],['steps','Required steps / week','walkDef/0.05',3],['stepsDay','Steps / day','steps/walkDays',3],
  ['dist','Distance / walk (km)','stepsDay*step/100/1000',3],['dur','Duration / walk (min)','dist/pace*60',3]
@@ -271,7 +271,7 @@ function calcEnv(){const w=num($('c-w').value),h=num($('c-h').value),a=num($('c-
  const env={...Object.fromEntries(INPUT_VARS.map(k=>[k,+S.profile[k]])),weight:w??NaN,height:h??NaN,age:a??NaN,neck:n??NaN,belly:b??NaN,hip:hp??NaN,activity:+$('c-act').value,male:sex()==='m'?1:0};
  env.bmi=w&&h?evalF('bmi',env)??NaN:NaN;return env}
 function calcVals(env){const V={};for(const [k,,, ,,alias] of CF()){const v=evalF(k,env);V[k]=v;env[k]=v??NaN;if(alias){V[alias==='fat'?'bodyFat':alias]=v;env[alias]=v??NaN}}return V}
-const INPUT_VARS=['age','height','weight','pace','neck','belly','water','maxBmi','target','tFat','calWd','calWe','intake','fatShare','walkDays'];
+const INPUT_VARS=['age','height','weight','pace','neck','belly','water','maxBmi','target','tFat','calWd','calWe','intake','walkDays'];
 const FN={log10:Math.log10,ln:Math.log,sqrt:Math.sqrt,abs:Math.abs,floor:Math.floor,ceil:Math.ceil,round:Math.round,min:Math.min,max:Math.max};
 const fCache={};
 function compile(src){
@@ -318,7 +318,7 @@ const SPEC={
   IN('tFat','Target fat %','n',1),
   OUT('Target fat mass (kg)',C=>f(C.tFatMass,1)),OUT('Target fat-free mass (kg)',C=>f(C.tFfm,1)),OUT('Target water mass (kg)',C=>f(C.tWaterMass,1)),OUT('Target water %',C=>pct(C.tWaterPct))],
  'p-time':[IN('calWd','Calories / weekday','n',50),IN('calWe','Calories / weekend day','n',50),OUT('Calories / week',C=>f(C.calWeek,0)),IN('intake','Intake calories / day','n',50),
-  OUT('Intake deficit / week',C=>f(C.defWeek,0)),IN('fatShare','Fat share of weight loss','n',.05),OUT('Calories / fat kg',C=>f(C.calFatKg,0)),OUT('Weight loss / week (kg)',C=>f(C.lossWeek,2)),
+  OUT('Intake deficit / week',C=>f(C.defWeek,0)),OUT('Fat share of weight loss',C=>pct(C.fatShare,0)),OUT('Calories / fat kg',C=>f(C.calFatKg,0)),OUT('Weight loss / week (kg)',C=>f(C.lossWeek,2)),
   OUT('Target deficit / week',C=>f(C.tDef,0)),OUT('Walking deficit / week',C=>f(C.walkDef,0)),OUT('Required steps / week',C=>f(C.steps,0)),IN('walkDays','Walking days / week','n',1),
   OUT('Steps / day',C=>f(C.stepsDay,0)),OUT('Distance / walk (km)',C=>f(C.dist,2)),OUT('Duration / walk (min)',C=>f(C.dur,0)),IN('start','Start date','d'),OUT('Required months',C=>f(C.months,0)),OUT('End date',C=>C.end?fmtD(C.end):'')]
 };
